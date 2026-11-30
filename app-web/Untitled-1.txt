@@ -1,0 +1,199 @@
+ARBOL DE COMPONENTES - app-web
+==============================
+
+app-web/
++-- src/app/
+|   +-- layout.tsx
+|   |   +-- IssuesProvider
+|   |   |   +-- Estado global de reportes
+|   |   |   +-- Estado temporal del reporte
+|   |   |   +-- Validaciones de los tres pasos
+|   |   |   `-- Funciones de creacion y actualizacion
+|   |   `-- Header
+|   |       +-- Boton: Inicio
+|   |       +-- Boton: Administrar
+|   |       `-- Boton: Reportar problema
+|   |
+|   +-- page.tsx - Ruta "/"
+|   |   +-- Hero
+|   |   |   `-- Boton: Reportar un problema
+|   |   +-- Filtros de estado
+|   |   +-- Filtros de categoria
+|   |   +-- ListaReportes
+|   |   |   `-- TarjetaReporte [por cada reporte]
+|   |   +-- AdminLogin [vista interna]
+|   |   `-- AdminReports [vista interna]
+|   |       +-- Icons
+|   |       |   +-- CategoryIcon
+|   |       |   `-- SearchIcon
+|   |       +-- Estadisticas
+|   |       +-- Buscador
+|   |       +-- Filtros de estado
+|   |       +-- StatusBadge
+|   |       `-- Tabla/lista de reportes
+|   |
+|   +-- reportar/
+|   |   +-- layout.tsx
+|   |   |   `-- Control de acceso y validacion del wizard
+|   |   |
+|   |   +-- paso-1/page.tsx - Ruta "/reportar/paso-1"
+|   |   |   +-- Encabezado del reporte
+|   |   |   +-- Lista de categorias
+|   |   |   +-- Campo: Titulo
+|   |   |   +-- Campo: Descripcion
+|   |   |   +-- Mensajes de validacion
+|   |   |   `-- Acciones
+|   |   |       +-- Cancelar
+|   |   |       `-- Siguiente: Foto
+|   |   |
+|   |   +-- paso-2/page.tsx - Ruta "/reportar/paso-2"
+|   |   |   +-- Encabezado del reporte
+|   |   |   +-- Boton: Usar camara
+|   |   |   +-- Boton: Seleccionar archivo
+|   |   |   +-- Zona de carga
+|   |   |   +-- Campo: URL de imagen
+|   |   |   +-- Vista previa
+|   |   |   `-- Acciones
+|   |   |       +-- Anterior
+|   |   |       `-- Siguiente: Ubicacion
+|   |   |
+|   |   `-- paso-3/page.tsx - Ruta "/reportar/paso-3"
+|   |       +-- Encabezado del reporte
+|   |       +-- Boton: Usar ubicacion actual
+|   |       +-- Buscador de direccion
+|   |       +-- Mapa interactivo
+|   |       |   +-- Marcador
+|   |       |   +-- Controles de zoom
+|   |       |   `-- Etiquetas del mapa
+|   |       +-- Ubicacion seleccionada
+|   |       +-- Seleccion manual
+|   |       |   +-- Ciudad
+|   |       |   +-- Direccion
+|   |       |   `-- Colonia/Distrito
+|   |       `-- Acciones
+|   |           +-- Anterior
+|   |           `-- Publicar reporte
+|   |
+|   `-- not-found.tsx - Ruta no encontrada
+|       `-- Link: Volver al inicio
+|
++-- context/
+|   `-- IssuesContext.tsx
+|
+`-- components/
+    +-- Header.tsx
+    +-- AdminLogin.tsx
+    +-- AdminReports.tsx
+    +-- Icons.tsx
+    +-- IssueCard.tsx
+    +-- ListaReporte.tsx
+    +-- StatusBadge.tsx
+    `-- TarjetaReporte.tsx
+
+
+MAPA DE NAVEGACION - app-web
+============================
+
+[Inicio "/"]
+   |
+   +-- Marca CivicReport ----------------------- [Inicio "/"]
+   |
+   +-- Header: Administrar
+   |      |
+   |      `-- Login de administrador
+   |             |
+   |             +-- Credenciales validas --> [Panel administrativo]
+   |             |                                   +-- Cambiar estado
+   |             |                                   +-- Buscar reporte
+   |             |                                   +-- Filtrar por estado
+   |             |                                   `-- Cerrar sesion --> [Inicio]
+   |             |
+   |             `-- Credenciales invalidas --> [Error de acceso]
+   |
+   +-- Header: Reportar problema -------------> [Paso 1]
+   |
+   `-- Hero: Reportar un problema ------------> [Paso 1]
+
+
+[Paso 1 "/reportar/paso-1"]
+   |
+   +-- Cancelar --------------------------------> [Inicio "/"]
+   |
+   +-- Categoria/Marca no valida --> [Permanece en Paso 1]
+   |
+   `-- Datos validos --> [Paso 2 "/reportar/paso-2"]
+
+
+[Paso 2 "/reportar/paso-2"]
+   |
+   +-- Anterior ------------------------------- [Paso 1 "/reportar/paso-1"]
+   |
+   +-- Sin imagen valida ---------------------- [Permanece en Paso 2]
+   |
+   `-- Imagen/foto valida --------------------- [Paso 3 "/reportar/paso-3"]
+
+
+[Paso 3 "/reportar/paso-3"]
+   |
+   +-- Anterior ------------------------------- [Paso 2 "/reportar/paso-2"]
+   |
+   +-- Ubicacion no valida -------------------- [Permanece en Paso 3]
+   |
+   `-- Publicar reporte
+          |
+          +-- Se crea el Issue
+          +-- Se agrega a IssuesContext
+          +-- Se reinicia el borrador
+          `-- Redireccion ---------------------- [Inicio "/"]
+
+
+PROTECCIONES DEL WIZARD
+=======================
+
+Directo a Paso 2:
+   Si el Paso 1 no es valido:
+   --> Redireccion a "/reportar/paso-1"
+
+Directo a Paso 3:
+   Si el Paso 1 no es valido:
+   --> Redireccion a "/reportar/paso-1"
+
+   Si el Paso 1 es valido, pero el Paso 2 no es valido:
+   --> Redireccion a "/reportar/paso-2"
+
+
+RUTA DE DATOS COMPARTIDOS
+=========================
+
+Paso 1
+   --> Actualiza draft.category
+   --> Actualiza draft.title
+   --> Actualiza draft.description
+
+Paso 2
+   --> Actualiza draft.photoUrl
+   --> Actualiza draft.photoFileName
+
+Paso 3
+   --> Actualiza draft.city
+   --> Actualiza draft.address
+   --> Actualiza draft.neighborhood
+   --> Actualiza draft.lat
+   --> Actualiza draft.lng
+
+Publicar
+   --> submitDraftAsIssue()
+   --> addIssue()
+   --> resetDraft()
+   --> El nuevo reporte aparece en Inicio
+
+
+NOTAS
+=====
+
+- El administrador no usa una ruta independiente: AdminLogin y AdminReports
+  se muestran como vistas internas dentro de page.tsx.
+- El formulario usa rutas reales para los tres pasos.
+- IssuesContext conserva reportes y borrador mientras se navega por la aplicacion.
+- Existe page.js junto a page.tsx; deben conservarse solo uno para evitar conflicto
+  de compilacion en la ruta "/".
