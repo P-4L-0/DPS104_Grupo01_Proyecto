@@ -24,7 +24,7 @@ export default function Header({ onAdminClick, isAdmin = false }: HeaderProps) {
     if (onAdminClick) {
       onAdminClick();
     } else {
-      router.push("/");
+      router.push("/admin");
     }
   }
 
@@ -47,7 +47,7 @@ export default function Header({ onAdminClick, isAdmin = false }: HeaderProps) {
             onClick={handleAdmin}
             className={styles.adminBtn}
           >
-            {isAdmin ? "Panel Admin" : "Admin"}
+            {isAdmin || pathname.startsWith("/admin") ? "Panel Admin" : "Admin"}
           </button>
           {!pathname.startsWith("/reportar") && (
             <button
