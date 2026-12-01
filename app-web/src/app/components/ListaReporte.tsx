@@ -12,9 +12,10 @@ export interface Reporte {
 
 interface ListaReportesProps {
   reportes: Reporte[];
+  onSelectReporte?: (id: string) => void;
 }
 
-export function ListaReportes({ reportes }: ListaReportesProps) {
+export function ListaReportes({ reportes, onSelectReporte }: ListaReportesProps) {
   if (!reportes || reportes.length === 0) {
     return <p>No hay reportes comunitarios registrados por el momento.</p>;
   }
@@ -22,15 +23,20 @@ export function ListaReportes({ reportes }: ListaReportesProps) {
   return (
     <>
       {reportes.map((item) => (
-        <TarjetaReporte
+        <div
           key={item.id}
-          titulo={item.titulo}
-          categoria={item.categoria}
-          ubicacion={item.ubicacion}
-          estado={item.estado}
-          fecha={item.fecha}
-          imagenUrl={item.imagenUrl}
-        />
+          onClick={() => onSelectReporte?.(item.id)}
+          style={{ cursor: "pointer" }}
+        >
+          <TarjetaReporte
+            titulo={item.titulo}
+            categoria={item.categoria}
+            ubicacion={item.ubicacion}
+            estado={item.estado}
+            fecha={item.fecha}
+            imagenUrl={item.imagenUrl}
+          />
+        </div>
       ))}
     </>
   );
