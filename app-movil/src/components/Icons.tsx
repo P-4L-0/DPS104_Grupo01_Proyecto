@@ -91,7 +91,7 @@ export function PinIcon({ size = 16, color = '#72a4ff' }: IconProps) {
   );
 }
 
-export function GridIcon({ size = 16, color = 'currentColor' }: IconProps) {
+export function GridIcon({ size = 16, color = '#a0aec0' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2}>
       <Rect x="3" y="3" width="7" height="7" rx="1" />
@@ -102,7 +102,7 @@ export function GridIcon({ size = 16, color = 'currentColor' }: IconProps) {
   );
 }
 
-export function MapIcon({ size = 16, color = 'currentColor' }: IconProps) {
+export function MapIcon({ size = 16, color = '#a0aec0' }: IconProps) {
   return (
     <Svg
       width={size}
@@ -120,7 +120,42 @@ export function MapIcon({ size = 16, color = 'currentColor' }: IconProps) {
   );
 }
 
-export function SearchIcon({ size = 20, color = 'currentColor' }: IconProps) {
+export function HomeIcon({ size = 20, color = '#a0aec0' }: IconProps) {
+  return (
+    <Svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke={color}
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <Path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5Z" />
+    </Svg>
+  );
+}
+
+export function ReportPlusIcon({ size = 20, color = '#a0aec0' }: IconProps) {
+  return (
+    <Svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke={color}
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <Circle cx="12" cy="12" r="9" />
+      <Path d="M12 8v8M8 12h8" />
+    </Svg>
+  );
+}
+
+export function SearchIcon({ size = 20, color = '#a0aec0' }: IconProps) {
   return (
     <Svg
       width={size}

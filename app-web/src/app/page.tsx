@@ -6,14 +6,26 @@ import styles from "./page.module.css";
 import { ListaReportes, type Reporte } from "./components/ListaReporte";
 import IssueDetail from "./components/IssueDetail";
 import { SAMPLE_ISSUES, CATEGORY_LABELS, STATUS_LABELS } from "./data/issues";
-import type { Issue, IssueStatus } from "./data/issues";
+import type { Issue, IssueCategory, IssueStatus } from "./data/issues";
 import AdminLogin from "./components/AdminLogin";
 import AdminReports from "./components/AdminReports";
 
 type View = "home" | "admin-login" | "admin";
 
-const FILTER_OPTIONS = ["Todos", "En revision", "Pendientes", "Resuelto"];
-const CATEGORIES = ["Todos", "Baches", "Alumbrado", "Drenajes", "Basura"];
+const FILTER_OPTIONS: { label: string; value: "all" | IssueStatus }[] = [
+  { label: "Todos", value: "all" },
+  { label: "En revision", value: "inprogress" },
+  { label: "Pendientes", value: "reported" },
+  { label: "Resuelto", value: "resolved" },
+];
+
+const CATEGORY_CHIPS: { label: string; value: "all" | IssueCategory }[] = [
+  { label: "Todos", value: "all" },
+  { label: "Baches", value: "pothole" },
+  { label: "Alumbrado", value: "streetlight" },
+  { label: "Drenajes", value: "drainage" },
+  { label: "Basura", value: "other" },
+];
 
 const ADMIN_USERNAME = "admin";
 const ADMIN_PASSWORD = "admin123";
@@ -66,14 +78,16 @@ export default function App() {
     setView("home");
   }
 
-  function handleStatusChange(id: string, status: IssueStatus) {
-    setIssues((prev) =>
-      prev.map((item) =>
-        item.id === id
-          ? { ...item, status, updatedAt: new Date().toISOString() }
-          : item
+  function updateIssueStatus(id: string, status: IssueStatus) {
+    setIssues((currentIssues) =>
+      currentIssues.map((issue) =>
+        issue.id === id ? { ...issue, status } : issue
       )
     );
+  }
+
+  function handleStatusChange(id: string, status: IssueStatus) {
+    updateIssueStatus(id, status);
   }
 
   function handleToggleTrack(id: string) {
@@ -113,9 +127,7 @@ export default function App() {
         <>
           {/* Hero */}
           <section className={styles.hero}>
-            <div className={styles.heroFlagAccent} />
-            <div className={styles.heroGlow} />
-
+           
             <div className={styles.heroContainer}>
               <div className={styles.heroTop}>
                 <div>
@@ -125,7 +137,7 @@ export default function App() {
                       <div className={`${styles.heroFlagStripe} ${styles.heroFlagStripeWhite}`} />
                       <div className={`${styles.heroFlagStripe} ${styles.heroFlagStripeBlue}`} />
                     </div>
-                    <span className={styles.heroEyebrow}>El Salvador · Plataforma de acción ciudadana</span>
+                    <span className={styles.heroEyebrow}>Plataforma de acción ciudadana</span>
                   </div>
 
                   <h1 className={styles.heroTitle}>
@@ -134,7 +146,7 @@ export default function App() {
                   </h1>
 
                   <p className={styles.heroSubtitle}>
-                    Reportá problemas locales en Comunidad — baches, cortes de energía y tragantes bloqueados — y seguí cada paso hasta su solución.
+                    Reportá problemas locales en tu Comunidad — baches, cortes de energía y tragantes bloqueados — y seguí cada paso hasta su solución.
                   </p>
                 </div>
 
@@ -148,18 +160,6 @@ export default function App() {
                   </button>
                   <p className={styles.heroCtaHint}>Te tomará menos de 2 minutos</p>
                 </div>
-              </div>
-
-              {/* Stats row */}
-              <div className={styles.statsGrid}>
-                {STATS.map((stat, index) => (
-                  <div key={index} className={`${styles.statCard} ${styles[`statCard_${stat.variant}`]}`}>
-                    <p className={`${styles.statCardValue} ${styles[`statCardValue_${stat.variant}`]}`}>
-                      {stat.value}
-                    </p>
-                    <p className={styles.statCardLabel}>{stat.label}</p>
-                  </div>
-                ))}
               </div>
             </div>
           </section>
@@ -183,10 +183,10 @@ export default function App() {
                       {FILTER_OPTIONS.map((f, index) => (
                         <button
                           type="button"
-                          key={f}
+                          key={f.value}
                           className={`${styles.filterBtn} ${index === 0 ? styles.filterBtnActive : ""}`}
                         >
-                          {f}
+                          {f.label}
                         </button>
                       ))}
                     </div>
@@ -203,13 +203,13 @@ export default function App() {
 
                   {/* Categorias */}
                   <div className={styles.categoryChips}>
-                    {CATEGORIES.map((cat, index) => (
+                    {CATEGORY_CHIPS.map((cat, index) => (
                       <button
                         type="button"
-                        key={cat}
+                        key={cat.value}
                         className={`${styles.categoryChip} ${index === 0 ? styles.categoryChipActive : ""}`}
                       >
-                        {cat}
+                        {cat.label}
                       </button>
                     ))}
                   </div>

@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { IssueStatus } from '../data/issues';
-import { STATUS_LABELS } from '../data/issues';
+import { COLORS, STATUS_LABELS } from '../data/issues';
 
 interface Props {
   status: IssueStatus;
@@ -13,22 +13,22 @@ const STATUS_COLORS: Record<
   { bg: string; border: string; text: string; dot: string }
 > = {
   reported: {
-    bg: 'rgba(69, 10, 10, 0.6)',
-    border: 'rgba(153, 27, 27, 0.6)',
-    text: '#f87171',
-    dot: '#ef4444',
+    bg: `${COLORS.red}18`,
+    border: `${COLORS.red}55`,
+    text: COLORS.red,
+    dot: COLORS.red,
   },
   inprogress: {
-    bg: 'rgba(66, 32, 6, 0.6)',
-    border: 'rgba(161, 98, 7, 0.6)',
-    text: '#facc15',
-    dot: '#facc15',
+    bg: `${COLORS.amber}18`,
+    border: `${COLORS.amber}55`,
+    text: COLORS.amber,
+    dot: COLORS.amber,
   },
   resolved: {
-    bg: 'rgba(5, 46, 22, 0.6)',
-    border: 'rgba(22, 101, 52, 0.6)',
-    text: '#4ade80',
-    dot: '#22c55e',
+    bg: `${COLORS.green}18`,
+    border: `${COLORS.green}55`,
+    text: COLORS.green,
+    dot: COLORS.green,
   },
 };
 
@@ -69,37 +69,37 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    borderRadius: 999,
+    borderRadius: 20,
     borderWidth: 1,
-    gap: 6,
+    gap: 5,
   },
   badgeSm: {
     paddingHorizontal: 8,
-    paddingVertical: 2,
+    paddingVertical: 4,
   },
   badgeMd: {
     paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingVertical: 5,
   },
   dot: {
     borderRadius: 999,
   },
   dotSm: {
-    width: 6,
-    height: 6,
+    width: 5,
+    height: 5,
   },
   dotMd: {
-    width: 8,
-    height: 8,
+    width: 7,
+    height: 7,
   },
   label: {
-    fontWeight: '600',
-    letterSpacing: 0.3,
+    fontWeight: '800',
+    letterSpacing: 0.2,
   },
   labelSm: {
-    fontSize: 10,
+    fontSize: 9,
   },
   labelMd: {
-    fontSize: 12,
+    fontSize: 11,
   },
 });
