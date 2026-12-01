@@ -1,11 +1,12 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { IssueStatus } from '../data/issues';
+import { COLORS, STATUS_META } from '../data/issues';
 
 const STEPS: { key: IssueStatus; label: string }[] = [
-  { key: 'reported', label: 'Reportado' },
-  { key: 'inprogress', label: 'En reparación' },
-  { key: 'resolved', label: 'Resuelto' },
+  { key: 'reported', label: STATUS_META.reported.label },
+  { key: 'inprogress', label: STATUS_META.inprogress.label },
+  { key: 'resolved', label: STATUS_META.resolved.label },
 ];
 
 const STATUS_ORDER: Record<IssueStatus, number> = {
@@ -21,37 +22,35 @@ interface Props {
 
 export default function StatusTracker({ status, compact }: Props) {
   const current = STATUS_ORDER[status];
+  const activeColor = STATUS_META[status].color;
 
   if (compact) {
     return (
       <View style={styles.compactRow}>
         {STEPS.map((step, i) => {
-          const done = i <= current;
-          const active = i === current;
+          const isCompleted = i < current || (status === 'resolved' && i === current);
+          const isActive = i === current && status !== 'resolved';
 
-          const circleBg = active
-            ? '#facc15'
-            : done
-            ? '#16a34a'
-            : '#252d3a';
-          const textColor = active
-            ? '#000000'
-            : done
-            ? '#ffffff'
-            : '#6b7a93';
+          const circleBg = isCompleted
+            ? COLORS.green
+            : isActive
+            ? activeColor
+            : COLORS.border;
+          const textColor =
+            isCompleted || isActive ? '#0d1117' : COLORS.muted;
 
           return (
             <View key={step.key} style={styles.compactStep}>
               <View style={[styles.compactCircle, { backgroundColor: circleBg }]}>
                 <Text style={[styles.compactText, { color: textColor }]}>
-                  {done && !active ? '✓' : i + 1}
+                  {isCompleted ? '✓' : i + 1}
                 </Text>
               </View>
               {i < STEPS.length - 1 && (
                 <View
                   style={[
                     styles.compactLine,
-                    { backgroundColor: i < current ? '#16a34a' : '#252d3a' },
+                    { backgroundColor: i < current ? COLORS.green : COLORS.border },
                   ]}
                 />
               )}
@@ -65,13 +64,22 @@ export default function StatusTracker({ status, compact }: Props) {
   return (
     <View style={styles.fullRow}>
       {STEPS.map((step, i) => {
-        const done = i <= current;
-        const active = i === current;
+        const isCompleted = i < current || (status === 'resolved' && i === current);
+        const isActive = i === current && status !== 'resolved';
         const isLast = i === STEPS.length - 1;
 
-        const circleBg = active ? '#facc15' : done ? '#16a34a' : '#252d3a';
-        const textColor = active ? '#000000' : done ? '#ffffff' : '#6b7a93';
-        const labelColor = active ? '#facc15' : done ? '#4ade80' : '#6b7a93';
+        const circleBg = isCompleted
+          ? COLORS.green
+          : isActive
+          ? activeColor
+          : COLORS.border;
+        const textColor =
+          isCompleted || isActive ? '#0d1117' : COLORS.muted;
+        const labelColor = isCompleted
+          ? COLORS.green
+          : isActive
+          ? activeColor
+          : COLORS.muted;
 
         return (
           <View key={step.key} style={styles.fullStepWrapper}>
@@ -81,19 +89,22 @@ export default function StatusTracker({ status, compact }: Props) {
                   style={[
                     styles.fullCircle,
                     { backgroundColor: circleBg },
-                    !done && !active && styles.inactiveCircleBorder,
-                    active && styles.activeCircleRing,
+                    !isCompleted && !isActive && styles.inactiveCircleBorder,
+                    isActive && {
+                      borderWidth: 3,
+                      borderColor: `${activeColor}45`,
+                    },
                   ]}
                 >
                   <Text style={[styles.fullCircleText, { color: textColor }]}>
-                    {done && !active ? '✓' : i + 1}
+                    {isCompleted ? '✓' : i + 1}
                   </Text>
                 </View>
                 {!isLast && (
                   <View
                     style={[
                       styles.fullLine,
-                      { backgroundColor: i < current ? '#16a34a' : '#252d3a' },
+                      { backgroundColor: i < current ? COLORS.green : COLORS.border },
                     ]}
                   />
                 )}
@@ -131,10 +142,10 @@ const styles = StyleSheet.create({
   },
   compactText: {
     fontSize: 9,
-    fontWeight: '700',
+    fontWeight: '800',
   },
   compactLine: {
-    height: 1,
+    height: 1.5,
     width: 16,
   },
   fullRow: {
@@ -156,24 +167,20 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   fullCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 10,
   },
   inactiveCircleBorder: {
     borderWidth: 1,
-    borderColor: '#333333',
-  },
-  activeCircleRing: {
-    borderWidth: 3,
-    borderColor: 'rgba(250, 204, 21, 0.35)',
+    borderColor: '#303949',
   },
   fullCircleText: {
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: 13,
+    fontWeight: '800',
   },
   fullLine: {
     height: 2,
@@ -182,11 +189,11 @@ const styles = StyleSheet.create({
   },
   labelWrapper: {
     marginTop: 8,
-    paddingHorizontal: 4,
+    paddingHorizontal: 2,
   },
   stepLabel: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: 11,
+    fontWeight: '700',
     textAlign: 'center',
   },
 });
