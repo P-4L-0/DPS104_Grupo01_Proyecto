@@ -1,6 +1,6 @@
-import * as ImagePicker from 'expo-image-picker';
-import * as Location from 'expo-location';
-import React, { useState } from 'react';
+import * as ImagePicker from "expo-image-picker";
+import * as Location from "expo-location";
+import React, { useState } from "react";
 import {
   Alert,
   Image,
@@ -12,29 +12,33 @@ import {
   Text,
   TextInput,
   View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
-import { useNavigation } from '@react-navigation/native';
-import HeaderApp from '../components/HeaderApp';
-import { useReportes } from '../context/ReportesContext';
-import { CATEGORY_LABELS, COLORS, type IssueCategory } from '../data/issues';
-import type { TabsParamList } from '../navigation/types';
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
+import { useNavigation } from "@react-navigation/native";
+import HeaderApp from "../components/HeaderApp";
+import { useReportes } from "../context/ReportesContext";
+import { CATEGORY_LABELS, COLORS, type IssueCategory } from "../data/issues";
+import type { TabsParamList } from "../navigation/types";
 
 const CATEGORIES = Object.keys(CATEGORY_LABELS) as IssueCategory[];
 
 export default function PantallaCrearReporte() {
-  const navigation = useNavigation<BottomTabNavigationProp<TabsParamList, 'Reportar'>>();
-  const { crearReporte } = useReportes();
+  const navigation =
+    useNavigation<BottomTabNavigationProp<TabsParamList, "Reportar">>();
+  const { crearReporte, aliasUsuario, guardando } = useReportes();
 
-  const [titulo, setTitulo] = useState('');
-  const [descripcion, setDescripcion] = useState('');
-  const [categoria, setCategoria] = useState<IssueCategory>('pothole');
-  const [coords, setCoords] = useState<Location.LocationObjectCoords | null>(null);
+  const [titulo, setTitulo] = useState("");
+  const [descripcion, setDescripcion] = useState("");
+  const [categoria, setCategoria] = useState<IssueCategory>("pothole");
+  const [aliasAutor, setAliasAutor] = useState(aliasUsuario);
+  const [coords, setCoords] = useState<Location.LocationObjectCoords | null>(
+    null,
+  );
   const [manual, setManual] = useState(false);
-  const [direccion, setDireccion] = useState('');
+  const [direccion, setDireccion] = useState("");
   const [alertaUbicacion, setAlertaUbicacion] = useState<{
-    tipo: 'ok' | 'alerta';
+    tipo: "ok" | "alerta";
     texto: string;
   } | null>(null);
   const [foto, setFoto] = useState<string | undefined>(undefined);
@@ -46,9 +50,9 @@ export default function PantallaCrearReporte() {
       if (!permiso.granted) {
         setManual(true);
         setAlertaUbicacion({
-          tipo: 'alerta',
+          tipo: "alerta",
           texto:
-            'Permiso de ubicación denegado. Ingresá la dirección manualmente para continuar sin bloquear tu reporte.',
+            "Permiso de ubicación denegado. Ingresá la dirección manualmente para continuar sin bloquear tu reporte.",
         });
         return;
       }
@@ -59,15 +63,15 @@ export default function PantallaCrearReporte() {
       setCoords(ubicacion.coords);
       setManual(false);
       setAlertaUbicacion({
-        tipo: 'ok',
-        texto: 'Ubicación GPS obtenida correctamente.',
+        tipo: "ok",
+        texto: "Ubicación GPS obtenida correctamente.",
       });
     } catch {
       setManual(true);
       setAlertaUbicacion({
-        tipo: 'alerta',
+        tipo: "alerta",
         texto:
-          'No pudimos obtener el GPS. Ingresá la dirección manualmente para continuar.',
+          "No pudimos obtener el GPS. Ingresá la dirección manualmente para continuar.",
       });
     }
   }
@@ -77,20 +81,20 @@ export default function PantallaCrearReporte() {
       const permiso = await ImagePicker.requestCameraPermissionsAsync();
       if (!permiso.granted) {
         setAlertaCamara(
-          'Permiso de cámara denegado. Podés habilitarlo en los ajustes del dispositivo o enviar el reporte sin fotografía.',
+          "Permiso de cámara denegado. Podés habilitarlo en los ajustes del dispositivo o enviar el reporte sin fotografía.",
         );
         Alert.alert(
-          'Permiso denegado',
-          'Habilitá la cámara desde los ajustes del dispositivo. Podés continuar creando el reporte sin foto.',
+          "Permiso denegado",
+          "Habilitá la cámara desde los ajustes del dispositivo. Podés continuar creando el reporte sin foto.",
         );
         return;
       }
 
       setAlertaCamara(null);
       const resultado = await ImagePicker.launchCameraAsync({
-        mediaTypes: ['images'],
-        quality: 0.8,
-        allowsEditing: true,
+        mediaTypes: ["images"],
+        quality: 0.4,
+        allowsEditing: false,
       });
 
       if (!resultado.canceled && resultado.assets.length > 0) {
@@ -98,79 +102,84 @@ export default function PantallaCrearReporte() {
       }
     } catch {
       setAlertaCamara(
-        'No fue posible abrir la cámara en este dispositivo. Podés continuar enviando el reporte sin fotografía.',
+        "No fue posible abrir la cámara en este dispositivo. Podés continuar enviando el reporte sin fotografía.",
       );
     }
   }
 
   function reiniciarFormulario() {
-    setTitulo('');
-    setDescripcion('');
-    setCategoria('pothole');
+    setTitulo("");
+    setDescripcion("");
+    setCategoria("pothole");
     setCoords(null);
     setManual(false);
-    setDireccion('');
+    setDireccion("");
     setAlertaUbicacion(null);
     setFoto(undefined);
     setAlertaCamara(null);
+    setAliasAutor(aliasUsuario);
   }
 
   function cancelar() {
     reiniciarFormulario();
-    navigation.navigate('Inicio');
+    navigation.navigate("Inicio");
   }
 
-  function enviarReporte() {
+  async function enviarReporte() {
     if (!titulo.trim() || !descripcion.trim()) {
-      Alert.alert('Faltan datos', 'Agregá título y descripción.');
+      Alert.alert("Faltan datos", "Agregá título y descripción.");
       return;
     }
 
     if (!coords && !direccion.trim()) {
       setManual(true);
       setAlertaUbicacion({
-        tipo: 'alerta',
-        texto: 'Usá el GPS o ingresá una dirección manual para ubicar el reporte.',
+        tipo: "alerta",
+        texto:
+          "Usá el GPS o ingresá una dirección manual para ubicar el reporte.",
       });
-      Alert.alert('Falta ubicación', 'Usá GPS o ingresá una dirección.');
+      Alert.alert("Falta ubicación", "Usá GPS o ingresá una dirección.");
       return;
     }
 
-    crearReporte({
+    const creado = await crearReporte({
       title: titulo.trim(),
       description: descripcion.trim(),
       category: categoria,
+      reportedBy: aliasAutor.trim() || "Vecino anónimo",
       address: coords
         ? `${coords.latitude.toFixed(6)}, ${coords.longitude.toFixed(6)}`
         : direccion.trim(),
-      neighborhood: coords ? 'Ubicación GPS' : direccion.trim(),
-      city: coords ? 'Ubicación GPS' : 'El Salvador',
+      neighborhood: coords ? "Ubicación GPS" : direccion.trim(),
+      city: coords ? "Ubicación GPS" : "El Salvador",
       lat: coords?.latitude ?? 13.6929,
       lng: coords?.longitude ?? -89.2182,
       photoUrl: foto,
     });
 
+    if (!creado) return;
+
     reiniciarFormulario();
-    navigation.navigate('Inicio');
+    navigation.navigate("Inicio");
   }
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
+    <SafeAreaView style={styles.safe} edges={["top"]}>
       <HeaderApp
-        onPressInicio={() => navigation.navigate('Inicio')}
-        onPressReportar={() => navigation.navigate('Reportar')}
+        onPressInicio={() => navigation.navigate("Inicio")}
+        onPressReportar={() => navigation.navigate("Reportar")}
       />
 
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
         <ScrollView
           contentContainerStyle={styles.screen}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <Pressable onPress={cancelar}>
+          <Pressable onPress={cancelar} disabled={guardando}>
             <Text style={styles.back}>← Cancelar</Text>
           </Pressable>
 
@@ -220,19 +229,19 @@ export default function PantallaCrearReporte() {
           <Text style={styles.label}>Ubicación</Text>
           <View style={styles.permission}>
             <Text style={styles.permissionTitle}>
-              {coords ? 'Ubicación lista' : 'Usar ubicación actual'}
+              {coords ? "Ubicación lista" : "Usar ubicación actual"}
             </Text>
             <Text style={styles.body}>
               {coords
                 ? `${coords.latitude.toFixed(5)}, ${coords.longitude.toFixed(5)}`
-                : 'Solicitaremos permiso para acceder al GPS.'}
+                : "Solicitaremos permiso para acceder al GPS."}
             </Text>
 
             {alertaUbicacion && (
               <View
                 style={[
                   styles.alertBox,
-                  alertaUbicacion.tipo === 'ok'
+                  alertaUbicacion.tipo === "ok"
                     ? styles.alertOk
                     : styles.alertWarning,
                 ]}
@@ -240,7 +249,7 @@ export default function PantallaCrearReporte() {
                 <Text
                   style={[
                     styles.alertText,
-                    alertaUbicacion.tipo === 'ok'
+                    alertaUbicacion.tipo === "ok"
                       ? styles.alertTextOk
                       : styles.alertTextWarning,
                   ]}
@@ -251,9 +260,12 @@ export default function PantallaCrearReporte() {
             )}
 
             <View style={styles.row}>
-              <Pressable style={styles.smallPrimary} onPress={solicitarUbicacion}>
+              <Pressable
+                style={styles.smallPrimary}
+                onPress={solicitarUbicacion}
+              >
                 <Text style={styles.smallPrimaryText}>
-                  {coords ? 'Actualizar GPS' : 'Permitir ubicación'}
+                  {coords ? "Actualizar GPS" : "Permitir ubicación"}
                 </Text>
               </Pressable>
               <Pressable
@@ -281,10 +293,11 @@ export default function PantallaCrearReporte() {
           <View style={styles.permission}>
             {foto && <Image source={{ uri: foto }} style={styles.preview} />}
             <Text style={styles.permissionTitle}>
-              {foto ? 'Foto lista' : 'Tomar una fotografía'}
+              {foto ? "Foto lista" : "Tomar una fotografía"}
             </Text>
             <Text style={styles.body}>
-              La app solicitará permiso para abrir la cámara. Podés continuar sin foto.
+              La app solicitará permiso para abrir la cámara. Podés continuar
+              sin foto.
             </Text>
 
             {alertaCamara && (
@@ -298,7 +311,7 @@ export default function PantallaCrearReporte() {
             <View style={styles.row}>
               <Pressable style={styles.smallPrimary} onPress={abrirCamara}>
                 <Text style={styles.smallPrimaryText}>
-                  {foto ? 'Tomar otra' : 'Abrir cámara'}
+                  {foto ? "Tomar otra" : "Abrir cámara"}
                 </Text>
               </Pressable>
               {foto && (
@@ -312,8 +325,21 @@ export default function PantallaCrearReporte() {
             </View>
           </View>
 
-          <Pressable style={styles.submit} onPress={enviarReporte}>
-            <Text style={styles.primaryText}>Enviar reporte</Text>
+          <CampoTexto
+            label="Tu nombre o alias (opcional)"
+            value={aliasAutor}
+            onChangeText={setAliasAutor}
+            placeholder="Ej. Vecino Pasaje 3 (Anónimo por defecto)"
+          />
+
+          <Pressable
+            style={[styles.submit, guardando && { opacity: 0.6 }]}
+            onPress={enviarReporte}
+            disabled={guardando}
+          >
+            <Text style={styles.primaryText}>
+              {guardando ? "Enviando reporte..." : "Enviar reporte"}
+            </Text>
           </Pressable>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -351,19 +377,19 @@ const styles = StyleSheet.create({
   back: {
     color: COLORS.sky,
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: "700",
     marginBottom: 16,
   },
   eyebrow: {
     color: COLORS.sky,
     fontSize: 9,
-    fontWeight: '900',
+    fontWeight: "900",
     letterSpacing: 1.3,
   },
   formTitle: {
     color: COLORS.text,
     fontSize: 25,
-    fontWeight: '900',
+    fontWeight: "900",
     marginTop: 6,
   },
   body: {
@@ -375,8 +401,8 @@ const styles = StyleSheet.create({
   label: {
     color: COLORS.soft,
     fontSize: 10,
-    fontWeight: '900',
-    textTransform: 'uppercase',
+    fontWeight: "900",
+    textTransform: "uppercase",
     letterSpacing: 1,
     marginTop: 21,
     marginBottom: 8,
@@ -392,10 +418,10 @@ const styles = StyleSheet.create({
   },
   textarea: {
     height: 105,
-    textAlignVertical: 'top',
+    textAlignVertical: "top",
   },
   chips: {
-    flexDirection: 'row',
+    flexDirection: "row",
     gap: 7,
     paddingRight: 16,
   },
@@ -410,12 +436,12 @@ const styles = StyleSheet.create({
   },
   chipActive: {
     borderColor: COLORS.blue,
-    backgroundColor: '#2f75ff18',
+    backgroundColor: "#2f75ff18",
   },
   chipText: {
     color: COLORS.muted,
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: "800",
   },
   permission: {
     backgroundColor: COLORS.card,
@@ -427,7 +453,7 @@ const styles = StyleSheet.create({
   permissionTitle: {
     color: COLORS.text,
     fontSize: 14,
-    fontWeight: '800',
+    fontWeight: "800",
   },
   alertBox: {
     marginTop: 10,
@@ -436,17 +462,17 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   alertWarning: {
-    backgroundColor: '#fcd34d15',
-    borderColor: '#fcd34d55',
+    backgroundColor: "#fcd34d15",
+    borderColor: "#fcd34d55",
   },
   alertOk: {
-    backgroundColor: '#34d39915',
-    borderColor: '#34d39955',
+    backgroundColor: "#34d39915",
+    borderColor: "#34d39955",
   },
   alertText: {
     fontSize: 11,
     lineHeight: 16,
-    fontWeight: '700',
+    fontWeight: "700",
   },
   alertTextWarning: {
     color: COLORS.amber,
@@ -455,13 +481,13 @@ const styles = StyleSheet.create({
     color: COLORS.green,
   },
   row: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 8,
-    flexWrap: 'wrap',
+    flexWrap: "wrap",
   },
   smallPrimary: {
-    alignSelf: 'flex-start',
+    alignSelf: "flex-start",
     backgroundColor: COLORS.blue,
     borderRadius: 9,
     paddingHorizontal: 12,
@@ -469,9 +495,9 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   smallPrimaryText: {
-    color: '#ffffff',
+    color: "#ffffff",
     fontSize: 11,
-    fontWeight: '900',
+    fontWeight: "900",
   },
   secondary: {
     borderWidth: 1,
@@ -484,24 +510,24 @@ const styles = StyleSheet.create({
   secondaryText: {
     color: COLORS.soft,
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: "800",
   },
   preview: {
     height: 190,
-    width: '100%',
+    width: "100%",
     borderRadius: 10,
     marginBottom: 13,
   },
   submit: {
     backgroundColor: COLORS.blue,
     borderRadius: 12,
-    alignItems: 'center',
+    alignItems: "center",
     padding: 15,
     marginTop: 26,
   },
   primaryText: {
-    color: '#ffffff',
+    color: "#ffffff",
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: "900",
   },
 });

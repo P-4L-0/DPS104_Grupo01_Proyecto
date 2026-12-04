@@ -1,24 +1,38 @@
-import React, { useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
-import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { CategoryIcon, PinIcon } from '../components/Icons';
-import ModalActualizarEstado from '../components/ModalActualizarEstado';
-import StatusBadge from '../components/StatusBadge';
-import StatusTracker from '../components/StatusTracker';
-import { useReportes } from '../context/ReportesContext';
-import { CATEGORY_LABELS, COLORS, STATUS_META } from '../data/issues';
-import type { RootStackParamList } from '../navigation/types';
+import React, { useState } from "react";
+import {
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import {
+  useNavigation,
+  useRoute,
+  type RouteProp,
+} from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { CategoryIcon, PinIcon } from "../components/Icons";
+import ModalActualizarEstado from "../components/ModalActualizarEstado";
+import StatusBadge from "../components/StatusBadge";
+import StatusTracker from "../components/StatusTracker";
+import { useReportes } from "../context/ReportesContext";
+import { CATEGORY_LABELS, COLORS, STATUS_META } from "../data/issues";
+import type { RootStackParamList } from "../navigation/types";
 
-type DetalleRouteProp = RouteProp<RootStackParamList, 'DetalleReporte'>;
-type DetalleNavProp = NativeStackNavigationProp<RootStackParamList, 'DetalleReporte'>;
+type DetalleRouteProp = RouteProp<RootStackParamList, "DetalleReporte">;
+type DetalleNavProp = NativeStackNavigationProp<
+  RootStackParamList,
+  "DetalleReporte"
+>;
 
 function formatearFecha(fechaIso: string) {
-  return new Date(fechaIso).toLocaleDateString('es-SV', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
+  return new Date(fechaIso).toLocaleDateString("es-SV", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
   });
 }
 
@@ -35,6 +49,7 @@ export default function DetalleReporte() {
     apoyarReporte,
     toggleSeguirReporte,
     actualizarEstadoReporte,
+    archivarReporte,
   } = useReportes();
 
   const [modalVisible, setModalVisible] = useState(false);
@@ -43,7 +58,7 @@ export default function DetalleReporte() {
 
   if (!reporte) {
     return (
-      <SafeAreaView style={styles.safe} edges={['top']}>
+      <SafeAreaView style={styles.safe} edges={["top"]}>
         <View style={styles.notFound}>
           <Text style={styles.notFoundTitle}>Reporte no encontrado</Text>
           <Pressable onPress={() => navigation.goBack()} style={styles.backBtn}>
@@ -58,14 +73,14 @@ export default function DetalleReporte() {
   const seguido = estaSeguido(reporte.id);
 
   const metadatos = [
-    { label: 'Reportado por', value: reporte.reportedBy },
-    { label: 'Ciudad', value: reporte.city },
-    { label: 'Fecha del reporte', value: formatearFecha(reporte.reportedAt) },
-    { label: 'Apoyos de la comunidad', value: String(reporte.upvotes) },
+    { label: "Reportado por", value: reporte.reportedBy || "Vecino anónimo" },
+    { label: "Ciudad", value: reporte.city },
+    { label: "Fecha del reporte", value: formatearFecha(reporte.reportedAt) },
+    { label: "Respaldos comunitarios", value: String(reporte.upvotes) },
   ];
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
+    <SafeAreaView style={styles.safe} edges={["top"]}>
       <ScrollView
         contentContainerStyle={styles.screen}
         showsVerticalScrollIndicator={false}
@@ -83,7 +98,10 @@ export default function DetalleReporte() {
           />
 
           {reporte.photoUrl && (
-            <Image source={{ uri: reporte.photoUrl }} style={styles.detailImage} />
+            <Image
+              source={{ uri: reporte.photoUrl }}
+              style={styles.detailImage}
+            />
           )}
 
           <View style={styles.detailBody}>
@@ -128,29 +146,35 @@ export default function DetalleReporte() {
               ))}
             </View>
 
-            {/* Botones de Apoyar / Seguir */}
+            {/* Botones de Respaldar / Seguir */}
             <View style={styles.cardActions}>
               <Pressable
                 style={[
                   styles.action,
-                  apoyado && { backgroundColor: COLORS.blue, borderColor: COLORS.blue },
+                  apoyado && {
+                    backgroundColor: COLORS.blue,
+                    borderColor: COLORS.blue,
+                  },
                 ]}
                 onPress={() => apoyarReporte(reporte.id)}
               >
                 <Text style={styles.actionText}>
-                  Apoyar · {reporte.upvotes}
+                  {apoyado ? "Respaldado" : "Respaldar"} · {reporte.upvotes}
                 </Text>
               </Pressable>
 
               <Pressable
                 style={[
                   styles.action,
-                  seguido && { backgroundColor: '#16835c', borderColor: '#16835c' },
+                  seguido && {
+                    backgroundColor: "#16835c",
+                    borderColor: "#16835c",
+                  },
                 ]}
                 onPress={() => toggleSeguirReporte(reporte.id)}
               >
                 <Text style={styles.actionText}>
-                  {seguido ? 'Siguiendo' : 'Seguir reporte'}
+                  {seguido ? "Siguiendo" : "Seguir reporte"}
                 </Text>
               </Pressable>
             </View>
@@ -162,6 +186,19 @@ export default function DetalleReporte() {
                 onPress={() => setModalVisible(true)}
               >
                 <Text style={styles.updateText}>Actualizar estado</Text>
+              </Pressable>
+            )}
+
+            {/* Botón de Soft Delete cuando el reporte ya está resuelto */}
+            {esAdmin && reporte.status === "resolved" && (
+              <Pressable
+                style={styles.archiveBtn}
+                onPress={() => {
+                  archivarReporte(reporte.id);
+                  navigation.goBack();
+                }}
+              >
+                <Text style={styles.archiveText}>Archivar reporte</Text>
               </Pressable>
             )}
 
@@ -216,70 +253,70 @@ const styles = StyleSheet.create({
   },
   notFound: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     padding: 24,
   },
   notFoundTitle: {
     color: COLORS.text,
     fontSize: 16,
-    fontWeight: '800',
+    fontWeight: "800",
     marginBottom: 12,
   },
   backBtn: {
-    alignSelf: 'flex-start',
+    alignSelf: "flex-start",
     marginBottom: 16,
   },
   back: {
     color: COLORS.sky,
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: "700",
   },
   detail: {
     backgroundColor: COLORS.card,
     borderWidth: 1,
     borderColor: COLORS.border,
     borderRadius: 18,
-    overflow: 'hidden',
+    overflow: "hidden",
   },
   statusLine: {
     height: 4,
   },
   detailImage: {
-    width: '100%',
+    width: "100%",
     height: 230,
   },
   detailBody: {
     padding: 18,
   },
   between: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     gap: 10,
   },
   categoryWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 6,
     flex: 1,
   },
   category: {
     color: COLORS.sky,
     fontSize: 10,
-    fontWeight: '900',
-    textTransform: 'uppercase',
+    fontWeight: "900",
+    textTransform: "uppercase",
   },
   detailTitle: {
     color: COLORS.text,
     fontSize: 23,
     lineHeight: 29,
-    fontWeight: '900',
+    fontWeight: "900",
     marginTop: 14,
   },
   locationRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 6,
     marginTop: 11,
   },
@@ -305,18 +342,18 @@ const styles = StyleSheet.create({
   trackerHeading: {
     color: COLORS.muted,
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: "800",
     letterSpacing: 1,
     marginBottom: 14,
   },
   metaGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexDirection: "row",
+    flexWrap: "wrap",
     gap: 10,
     marginTop: 16,
   },
   metaCard: {
-    width: '48%',
+    width: "48%",
     flexGrow: 1,
     backgroundColor: COLORS.bg,
     borderRadius: 10,
@@ -327,18 +364,18 @@ const styles = StyleSheet.create({
   metaLabel: {
     color: COLORS.muted,
     fontSize: 10,
-    fontWeight: '700',
-    textTransform: 'uppercase',
+    fontWeight: "700",
+    textTransform: "uppercase",
     letterSpacing: 0.4,
     marginBottom: 4,
   },
   metaValue: {
     color: COLORS.text,
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: "700",
   },
   cardActions: {
-    flexDirection: 'row',
+    flexDirection: "row",
     gap: 8,
     borderTopWidth: 1,
     borderTopColor: COLORS.border,
@@ -351,39 +388,53 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
     borderRadius: 11,
     padding: 12,
-    alignItems: 'center',
+    alignItems: "center",
   },
   actionText: {
     color: COLORS.text,
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: "800",
   },
   update: {
     marginTop: 10,
     borderWidth: 1,
     borderColor: COLORS.blue,
-    backgroundColor: '#2f75ff18',
+    backgroundColor: "#2f75ff18",
     borderRadius: 11,
     padding: 13,
-    alignItems: 'center',
+    alignItems: "center",
   },
   updateText: {
     color: COLORS.sky,
     fontSize: 13,
-    fontWeight: '900',
+    fontWeight: "900",
+  },
+  archiveBtn: {
+    marginTop: 10,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.bg,
+    borderRadius: 11,
+    padding: 13,
+    alignItems: "center",
+  },
+  archiveText: {
+    color: COLORS.muted,
+    fontSize: 13,
+    fontWeight: "800",
   },
   section: {
     color: COLORS.text,
     fontSize: 13,
-    fontWeight: '900',
+    fontWeight: "900",
     marginBottom: 12,
   },
   timeline: {
-    flexDirection: 'row',
+    flexDirection: "row",
     gap: 11,
   },
   timelineTrack: {
-    alignItems: 'center',
+    alignItems: "center",
   },
   timelineDot: {
     width: 10,
@@ -404,7 +455,7 @@ const styles = StyleSheet.create({
   timelineTitle: {
     color: COLORS.text,
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: "800",
   },
   timelineNote: {
     color: COLORS.muted,
@@ -413,7 +464,7 @@ const styles = StyleSheet.create({
     marginTop: 3,
   },
   date: {
-    color: '#465267',
+    color: "#465267",
     fontSize: 10,
     marginTop: 4,
   },

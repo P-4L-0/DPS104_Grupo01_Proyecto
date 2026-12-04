@@ -23,15 +23,34 @@ export default function PanelReportesSeguidos({
   const { listaReportes, reportesSeguidos, toggleSeguirReporte } = useReportes();
 
   const seguidos = useMemo(
-    () => listaReportes.filter((item) => reportesSeguidos.includes(item.id)),
+    () =>
+      listaReportes.filter(
+        (item) => reportesSeguidos.includes(item.id) && !item.archived,
+      ),
     [listaReportes, reportesSeguidos],
+  );
+
+  const cantidadActualizados = useMemo(
+    () => seguidos.filter((item) => item.status !== 'reported').length,
+    [seguidos],
   );
 
   return (
     <View style={styles.card}>
       <View style={styles.header}>
         <View>
-          <Text style={styles.headerTitle}>Mis reportes seguidos</Text>
+          <View style={styles.headerTitleRow}>
+            <Text style={styles.headerTitle}>Mis reportes seguidos</Text>
+            {cantidadActualizados > 0 && (
+              <View style={styles.updatePill}>
+                <View style={styles.updateDot} />
+                <Text style={styles.updatePillText}>
+                  {cantidadActualizados}{' '}
+                  {cantidadActualizados === 1 ? 'novedad' : 'novedades'}
+                </Text>
+              </View>
+            )}
+          </View>
           <Text style={styles.headerSubtitle}>
             {seguidos.length}{' '}
             {seguidos.length === 1 ? 'reporte seguido' : 'reportes seguidos'}
@@ -55,41 +74,54 @@ export default function PanelReportesSeguidos({
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.horizontalList}
         >
-          {seguidos.map((reporte) => (
-            <Pressable
-              key={reporte.id}
-              onPress={() => onAbrirDetalle(reporte.id)}
-              style={styles.itemCard}
-            >
-              <View style={styles.itemTop}>
-                <View style={styles.itemTitleGroup}>
-                  <CategoryIcon
-                    category={reporte.category}
-                    size={15}
-                    color={COLORS.sky}
-                  />
-                  <Text style={styles.itemTitle} numberOfLines={2}>
-                    {reporte.title}
+          {seguidos.map((reporte) => {
+            const tieneActualizacion = reporte.status !== 'reported';
+            return (
+              <Pressable
+                key={reporte.id}
+                onPress={() => onAbrirDetalle(reporte.id)}
+                style={[
+                  styles.itemCard,
+                  tieneActualizacion && styles.itemCardUpdated,
+                ]}
+              >
+                {tieneActualizacion && (
+                  <View style={styles.cardNoticeRow}>
+                    <View style={styles.updateDot} />
+                    <Text style={styles.cardNoticeText}>Estado actualizado</Text>
+                  </View>
+                )}
+
+                <View style={styles.itemTop}>
+                  <View style={styles.itemTitleGroup}>
+                    <CategoryIcon
+                      category={reporte.category}
+                      size={15}
+                      color={COLORS.sky}
+                    />
+                    <Text style={styles.itemTitle} numberOfLines={2}>
+                      {reporte.title}
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    hitSlop={8}
+                    onPress={() => toggleSeguirReporte(reporte.id)}
+                  >
+                    <Text style={styles.untrackIcon}>✕</Text>
+                  </TouchableOpacity>
+                </View>
+
+                <View style={styles.itemMeta}>
+                  <StatusBadge status={reporte.status} size="sm" />
+                  <Text style={styles.itemCity} numberOfLines={1}>
+                    {reporte.city}
                   </Text>
                 </View>
-                <TouchableOpacity
-                  hitSlop={8}
-                  onPress={() => toggleSeguirReporte(reporte.id)}
-                >
-                  <Text style={styles.untrackIcon}>✕</Text>
-                </TouchableOpacity>
-              </View>
 
-              <View style={styles.itemMeta}>
-                <StatusBadge status={reporte.status} size="sm" />
-                <Text style={styles.itemCity} numberOfLines={1}>
-                  {reporte.city}
-                </Text>
-              </View>
-
-              <StatusTracker status={reporte.status} compact />
-            </Pressable>
-          ))}
+                <StatusTracker status={reporte.status} compact />
+              </Pressable>
+            );
+          })}
         </ScrollView>
       )}
     </View>
@@ -114,10 +146,37 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+  headerTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
   headerTitle: {
     fontSize: 13,
     fontWeight: '900',
     color: COLORS.text,
+  },
+  updatePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#34d39918',
+    borderWidth: 1,
+    borderColor: '#34d39955',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 10,
+  },
+  updateDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: COLORS.green,
+  },
+  updatePillText: {
+    color: COLORS.green,
+    fontSize: 10,
+    fontWeight: '800',
   },
   headerSubtitle: {
     fontSize: 11,
@@ -167,6 +226,22 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.border,
     padding: 12,
+  },
+  itemCardUpdated: {
+    borderColor: '#34d39955',
+  },
+  cardNoticeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginBottom: 7,
+  },
+  cardNoticeText: {
+    color: COLORS.green,
+    fontSize: 10,
+    fontWeight: '800',
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
   },
   itemTop: {
     flexDirection: 'row',

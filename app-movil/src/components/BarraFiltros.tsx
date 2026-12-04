@@ -27,7 +27,7 @@ const ESTADOS: { key: FiltroEstado; label: string; color?: string }[] = [
 
 const ORDENES: { key: OrdenReportes; label: string }[] = [
   { key: 'recientes', label: 'Más recientes' },
-  { key: 'apoyos', label: 'Más apoyados' },
+  { key: 'apoyos', label: 'Más respaldados' },
 ];
 
 export default function BarraFiltros({ vista, onCambiarVista }: BarraFiltrosProps) {

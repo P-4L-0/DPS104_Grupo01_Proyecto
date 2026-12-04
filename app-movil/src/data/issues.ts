@@ -34,6 +34,7 @@ export interface Issue {
   upvotes: number;
   photoUrl?: string;
   statusHistory: StatusHistoryEntry[];
+  archived?: boolean;
 }
 
 export const COLORS = {

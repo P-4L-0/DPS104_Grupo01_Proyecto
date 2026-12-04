@@ -59,7 +59,7 @@ export default function TarjetaReporte({
             onPress={onApoyar}
           >
             <Text style={[styles.outlineText, apoyado && styles.blueText]}>
-              Apoyar · {reporte.upvotes}
+              {apoyado ? 'Respaldado' : 'Respaldar'} · {reporte.upvotes}
             </Text>
           </Pressable>
           <Pressable
