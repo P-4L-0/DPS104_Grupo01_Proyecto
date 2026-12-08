@@ -12,7 +12,7 @@ interface EstadoVacioProps {
 }
 
 export default function EstadoVacio({
-  etiqueta = 'ERROR 404 • NO ENCONTRADO',
+  etiqueta = 'ERROR 403 • NO ENCONTRADO',
   titulo,
   descripcion,
   textoBoton = 'Volver al inicio',
