@@ -89,7 +89,8 @@ Bash
 git clone <URL_DEL_REPOSITORIO>
 cd <NOMBRE_CARPETA_PROYECTO>
 npm install
-2. Configurar variables de entorno
+npx expo install @react-native-async-storage/async-storage
+3. Configurar variables de entorno
 Crear un archivo .env en la raíz del proyecto (al mismo nivel que package.json) con las credenciales públicas de tu proyecto Supabase (Project Settings → API):
 
 - Fragmento de código
