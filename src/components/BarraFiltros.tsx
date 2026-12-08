@@ -6,7 +6,13 @@ import {
   type FiltroEstado,
   type OrdenReportes,
 } from '../context/ReportesContext';
-import { CATEGORY_LABELS, COLORS, STATUS_META, type IssueCategory, type IssueStatus } from '../data/issues';
+import {
+  CATEGORY_LABELS,
+  COLORS,
+  ESTADOS_ORDENADOS,
+  getEstadoInfo,
+  type IssueCategory,
+} from '../data/issues';
 import { GridIcon, MapIcon } from './Icons';
 
 export type VistaInicio = 'lista' | 'mapa';
@@ -20,14 +26,15 @@ const CATEGORIAS = Object.keys(CATEGORY_LABELS) as IssueCategory[];
 
 const ESTADOS: { key: FiltroEstado; label: string; color?: string }[] = [
   { key: 'todos', label: 'Todos' },
-  { key: 'reported', label: STATUS_META.reported.label, color: STATUS_META.reported.color },
-  { key: 'inprogress', label: STATUS_META.inprogress.label, color: STATUS_META.inprogress.color },
-  { key: 'resolved', label: STATUS_META.resolved.label, color: STATUS_META.resolved.color },
+  ...ESTADOS_ORDENADOS.map((key) => {
+    const info = getEstadoInfo(key);
+    return { key, label: info.label, color: info.color };
+  }),
 ];
 
 const ORDENES: { key: OrdenReportes; label: string }[] = [
   { key: 'recientes', label: 'Más recientes' },
-  { key: 'apoyos', label: 'Más apoyados' },
+  { key: 'apoyos', label: 'Más respaldados' },
 ];
 
 export default function BarraFiltros({ vista, onCambiarVista }: BarraFiltrosProps) {
@@ -90,64 +97,60 @@ export default function BarraFiltros({ vista, onCambiarVista }: BarraFiltrosProp
       </View>
 
       {/* Filtros por estado */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.pillsRow}
-      >
-        {ESTADOS.map((estado) => {
-          const activo = filtroEstado === estado.key;
-          return (
-            <Pressable
-              key={estado.key}
-              onPress={() => setFiltroEstado(estado.key)}
-              style={[styles.statusPill, activo && styles.statusPillActive]}
-            >
-              {estado.color && (
-                <View style={[styles.statusDot, { backgroundColor: estado.color }]} />
-              )}
-              <Text style={[styles.statusText, activo && styles.statusTextActive]}>
-                {estado.label}
-              </Text>
-            </Pressable>
-          );
-        })}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+        <View style={styles.pillsRow}>
+          {ESTADOS.map((estado) => {
+            const activo = filtroEstado === estado.key;
+            return (
+              <Pressable
+                key={estado.key}
+                onPress={() => setFiltroEstado(estado.key)}
+                style={[styles.statusPill, activo && styles.statusPillActive]}
+              >
+                {estado.color && (
+                  <View style={[styles.statusDot, { backgroundColor: estado.color }]} />
+                )}
+                <Text style={[styles.statusText, activo && styles.statusTextActive]}>
+                  {estado.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
       </ScrollView>
 
       {/* Píldoras de categorías (scroll horizontal, sin textos cortados) */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.pillsRow}
-      >
-        <Pressable
-          onPress={() => setFiltroCategoria('todas')}
-          style={[styles.catPill, filtroCategoria === 'todas' && styles.catPillActive]}
-        >
-          <Text
-            style={[
-              styles.catText,
-              filtroCategoria === 'todas' && styles.catTextActive,
-            ]}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+        <View style={styles.pillsRow}>
+          <Pressable
+            onPress={() => setFiltroCategoria('todas')}
+            style={[styles.catPill, filtroCategoria === 'todas' && styles.catPillActive]}
           >
-            Todas las categorías
-          </Text>
-        </Pressable>
-
-        {CATEGORIAS.map((cat) => {
-          const activo = filtroCategoria === cat;
-          return (
-            <Pressable
-              key={cat}
-              onPress={() => setFiltroCategoria(cat as FiltroCategoria)}
-              style={[styles.catPill, activo && styles.catPillActive]}
+            <Text
+              style={[
+                styles.catText,
+                filtroCategoria === 'todas' && styles.catTextActive,
+              ]}
             >
-              <Text style={[styles.catText, activo && styles.catTextActive]}>
-                {CATEGORY_LABELS[cat]}
-              </Text>
-            </Pressable>
-          );
-        })}
+              Todas las categorías
+            </Text>
+          </Pressable>
+
+          {CATEGORIAS.map((cat) => {
+            const activo = filtroCategoria === cat;
+            return (
+              <Pressable
+                key={cat}
+                onPress={() => setFiltroCategoria(cat as FiltroCategoria)}
+                style={[styles.catPill, activo && styles.catPillActive]}
+              >
+                <Text style={[styles.catText, activo && styles.catTextActive]}>
+                  {CATEGORY_LABELS[cat]}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
       </ScrollView>
     </View>
   );
@@ -225,14 +228,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingRight: 8,
+    paddingRight: 16,
   },
   statusPill: {
     flexDirection: 'row',
     alignItems: 'center',
+    alignSelf: 'flex-start',
+    flexShrink: 0,
     gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
     borderRadius: 20,
     borderWidth: 1,
     borderColor: COLORS.border,
@@ -251,13 +256,15 @@ const styles = StyleSheet.create({
     color: COLORS.soft,
     fontSize: 11,
     fontWeight: '700',
+    flexShrink: 0,
   },
   statusTextActive: {
     color: COLORS.text,
   },
   catPill: {
-    paddingHorizontal: 13,
-    paddingVertical: 8,
+    alignSelf: 'flex-start',
+    paddingHorizontal: 16,
+    paddingVertical: 9,
     borderRadius: 20,
     borderWidth: 1,
     borderColor: COLORS.border,
@@ -270,8 +277,9 @@ const styles = StyleSheet.create({
   },
   catText: {
     color: COLORS.muted,
-    fontSize: 11,
-    fontWeight: '800',
+    fontSize: 12,
+    fontWeight: '700',
+    flexShrink: 0,
   },
   catTextActive: {
     color: COLORS.sky,

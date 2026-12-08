@@ -1,19 +1,13 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import type { IssueStatus } from '../data/issues';
-import { COLORS, STATUS_META } from '../data/issues';
+import {
+  COLORS,
+  ESTADOS_ORDENADOS,
+  getEstadoInfo,
+  type IssueStatus,
+} from '../data/issues';
 
-const STEPS: { key: IssueStatus; label: string }[] = [
-  { key: 'reported', label: STATUS_META.reported.label },
-  { key: 'inprogress', label: STATUS_META.inprogress.label },
-  { key: 'resolved', label: STATUS_META.resolved.label },
-];
-
-const STATUS_ORDER: Record<IssueStatus, number> = {
-  reported: 0,
-  inprogress: 1,
-  resolved: 2,
-};
+const STEPS = ESTADOS_ORDENADOS.map((key) => getEstadoInfo(key));
 
 interface Props {
   status: IssueStatus;
@@ -21,15 +15,17 @@ interface Props {
 }
 
 export default function StatusTracker({ status, compact }: Props) {
-  const current = STATUS_ORDER[status];
-  const activeColor = STATUS_META[status].color;
+  const actual = getEstadoInfo(status);
+  const current = actual.stepIndex;
+  const activeColor = actual.color;
 
   if (compact) {
     return (
       <View style={styles.compactRow}>
         {STEPS.map((step, i) => {
-          const isCompleted = i < current || (status === 'resolved' && i === current);
-          const isActive = i === current && status !== 'resolved';
+          const isCompleted =
+            i < current || (actual.key === 'resolved' && i === current);
+          const isActive = i === current && actual.key !== 'resolved';
 
           const circleBg = isCompleted
             ? COLORS.green
@@ -43,7 +39,7 @@ export default function StatusTracker({ status, compact }: Props) {
             <View key={step.key} style={styles.compactStep}>
               <View style={[styles.compactCircle, { backgroundColor: circleBg }]}>
                 <Text style={[styles.compactText, { color: textColor }]}>
-                  {isCompleted ? '✓' : i + 1}
+                  {isCompleted ? '✓' : step.step}
                 </Text>
               </View>
               {i < STEPS.length - 1 && (
@@ -64,8 +60,9 @@ export default function StatusTracker({ status, compact }: Props) {
   return (
     <View style={styles.fullRow}>
       {STEPS.map((step, i) => {
-        const isCompleted = i < current || (status === 'resolved' && i === current);
-        const isActive = i === current && status !== 'resolved';
+        const isCompleted =
+          i < current || (actual.key === 'resolved' && i === current);
+        const isActive = i === current && actual.key !== 'resolved';
         const isLast = i === STEPS.length - 1;
 
         const circleBg = isCompleted
@@ -97,7 +94,7 @@ export default function StatusTracker({ status, compact }: Props) {
                   ]}
                 >
                   <Text style={[styles.fullCircleText, { color: textColor }]}>
-                    {isCompleted ? '✓' : i + 1}
+                    {isCompleted ? '✓' : step.step}
                   </Text>
                 </View>
                 {!isLast && (

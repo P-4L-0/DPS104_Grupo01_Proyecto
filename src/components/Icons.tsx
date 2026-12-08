@@ -1,6 +1,6 @@
 import React from 'react';
 import Svg, { Circle, Ellipse, Path, Rect } from 'react-native-svg';
-import type { IssueCategory } from '../data/issues';
+import { getEstadoInfo, type IssueCategory, type IssueStatus } from '../data/issues';
 
 type IconProps = {
   size?: number;
@@ -69,6 +69,33 @@ export function CategoryIcon({
       strokeLinejoin="round"
     >
       {paths[category]}
+    </Svg>
+  );
+}
+
+export function StatusIcon({
+  status,
+  size = 14,
+  color,
+}: IconProps & { status: IssueStatus }) {
+  const info = getEstadoInfo(status);
+  const strokeColor = color ?? info.color;
+
+  return (
+    <Svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke={strokeColor}
+      strokeWidth={2.2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <Circle cx="12" cy="12" r="9" />
+      {info.icon === 'alert' && <Path d="M12 8v5M12 16h.01" />}
+      {info.icon === 'review' && <Path d="M12 7v5l3 2" />}
+      {info.icon === 'check' && <Path d="m8.5 12.5 2.5 2.5 4.5-5" />}
     </Svg>
   );
 }

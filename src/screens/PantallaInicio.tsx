@@ -1,5 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  FlatList,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { useNavigation, type CompositeNavigationProp } from '@react-navigation/native';
@@ -23,6 +30,9 @@ export default function PantallaInicio() {
   const {
     esAdmin,
     listaReportes,
+    cargando,
+    errorRed,
+    recargarReportes,
     filtroCategoria,
     filtroEstado,
     ordenPor,
@@ -37,6 +47,8 @@ export default function PantallaInicio() {
 
   const reportesFiltrados = useMemo(() => {
     const filtrados = listaReportes.filter((item) => {
+      if (item.archived) return false;
+
       const catOk =
         filtroCategoria === 'todas' || item.category === filtroCategoria;
       const estadoOk = esAdmin
@@ -81,6 +93,8 @@ export default function PantallaInicio() {
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
         showsVerticalScrollIndicator={false}
+        refreshing={cargando}
+        onRefresh={recargarReportes}
         ListHeaderComponent={
           <>
             <View style={styles.hero}>
@@ -92,10 +106,16 @@ export default function PantallaInicio() {
               <Text style={styles.body}>
                 Hacé visible un problema local y seguí cada paso hasta su solución.
               </Text>
-              <Pressable style={styles.primary} onPress={irAReportar}>
-                <Text style={styles.primaryText}>+ Reportar un problema</Text>
-              </Pressable>
             </View>
+
+            {errorRed && (
+              <View style={styles.errorBanner}>
+                <Text style={styles.errorText}>{errorRed}</Text>
+                <Pressable style={styles.retryBtn} onPress={recargarReportes}>
+                  <Text style={styles.retryText}>Reintentar</Text>
+                </Pressable>
+              </View>
+            )}
 
             {esAdmin && (
               <View style={styles.notice}>
@@ -103,7 +123,7 @@ export default function PantallaInicio() {
                 <View style={styles.noticeContent}>
                   <Text style={styles.noticeTitle}>Modo Administrador activo</Text>
                   <Text style={styles.noticeBody}>
-                    Pendientes ordenados por cantidad de apoyos.
+                    Pendientes ordenados por cantidad de respaldos.
                   </Text>
                 </View>
               </View>
@@ -136,7 +156,16 @@ export default function PantallaInicio() {
               />
             )}
 
-            {vista === 'lista' && reportesFiltrados.length === 0 && (
+            {vista === 'lista' && cargando && reportesFiltrados.length === 0 && (
+              <View style={styles.emptyBox}>
+                <ActivityIndicator size="small" color={COLORS.sky} />
+                <Text style={[styles.emptySubtitle, { marginTop: 10 }]}>
+                  Cargando reportes desde la nube...
+                </Text>
+              </View>
+            )}
+
+            {vista === 'lista' && !cargando && reportesFiltrados.length === 0 && (
               <View style={styles.emptyBox}>
                 <Text style={styles.emptyTitle}>Sin resultados</Text>
                 <Text style={styles.emptySubtitle}>
@@ -197,17 +226,36 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     marginTop: 6,
   },
-  primary: {
-    alignSelf: 'flex-start',
-    marginTop: 18,
-    padding: 13,
-    backgroundColor: COLORS.blue,
-    borderRadius: 11,
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#f8717155',
+    backgroundColor: '#f8717118',
+    marginBottom: 14,
   },
-  primaryText: {
-    color: '#ffffff',
-    fontSize: 12,
-    fontWeight: '900',
+  errorText: {
+    color: COLORS.red,
+    fontSize: 11,
+    fontWeight: '700',
+    flex: 1,
+  },
+  retryBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: '#f8717128',
+    borderWidth: 1,
+    borderColor: COLORS.red,
+  },
+  retryText: {
+    color: COLORS.text,
+    fontSize: 11,
+    fontWeight: '800',
   },
   notice: {
     flexDirection: 'row',

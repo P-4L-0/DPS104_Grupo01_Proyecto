@@ -12,6 +12,7 @@ export type IssueCategory =
   | 'other';
 
 export interface StatusHistoryEntry {
+  id?: number | string;
   status: IssueStatus;
   date: string;
   note: string;
@@ -34,6 +35,7 @@ export interface Issue {
   upvotes: number;
   photoUrl?: string;
   statusHistory: StatusHistoryEntry[];
+  archived?: boolean;
 }
 
 export const COLORS = {
@@ -76,16 +78,79 @@ export const CATEGORY_SHORT_LABELS: Record<IssueCategory, string> = {
   other: 'OT',
 };
 
+export type StatusIconKind = 'alert' | 'review' | 'check';
+
+export interface StatusInfo {
+  key: IssueStatus;
+  label: string;
+  color: string;
+  bgColor: string;
+  borderColor: string;
+  icon: StatusIconKind;
+  symbol: string;
+  step: 1 | 2 | 3;
+  stepIndex: 0 | 1 | 2;
+}
+
+export const ESTADOS_ORDENADOS: readonly IssueStatus[] = [
+  'reported',
+  'inprogress',
+  'resolved',
+];
+
+const STATUS_INFO_MAP: Record<IssueStatus, StatusInfo> = {
+  reported: {
+    key: 'reported',
+    label: 'Pendiente',
+    color: COLORS.red,
+    bgColor: `${COLORS.red}18`,
+    borderColor: `${COLORS.red}55`,
+    icon: 'alert',
+    symbol: '!',
+    step: 1,
+    stepIndex: 0,
+  },
+  inprogress: {
+    key: 'inprogress',
+    label: 'En revisión',
+    color: COLORS.amber,
+    bgColor: `${COLORS.amber}18`,
+    borderColor: `${COLORS.amber}55`,
+    icon: 'review',
+    symbol: '↺',
+    step: 2,
+    stepIndex: 1,
+  },
+  resolved: {
+    key: 'resolved',
+    label: 'Resuelto',
+    color: COLORS.green,
+    bgColor: `${COLORS.green}18`,
+    borderColor: `${COLORS.green}55`,
+    icon: 'check',
+    symbol: '✓',
+    step: 3,
+    stepIndex: 2,
+  },
+};
+
+export function getEstadoInfo(status?: IssueStatus | string | null): StatusInfo {
+  if (status === 'inprogress' || status === 'resolved' || status === 'reported') {
+    return STATUS_INFO_MAP[status];
+  }
+  return STATUS_INFO_MAP.reported;
+}
+
 export const STATUS_LABELS: Record<IssueStatus, string> = {
-  reported: 'Pendiente',
-  inprogress: 'En revisión',
-  resolved: 'Resuelto',
+  reported: STATUS_INFO_MAP.reported.label,
+  inprogress: STATUS_INFO_MAP.inprogress.label,
+  resolved: STATUS_INFO_MAP.resolved.label,
 };
 
 export const STATUS_META: Record<IssueStatus, { label: string; color: string }> = {
-  reported: { label: 'Pendiente', color: COLORS.red },
-  inprogress: { label: 'En revisión', color: COLORS.amber },
-  resolved: { label: 'Resuelto', color: COLORS.green },
+  reported: { label: STATUS_INFO_MAP.reported.label, color: STATUS_INFO_MAP.reported.color },
+  inprogress: { label: STATUS_INFO_MAP.inprogress.label, color: STATUS_INFO_MAP.inprogress.color },
+  resolved: { label: STATUS_INFO_MAP.resolved.label, color: STATUS_INFO_MAP.resolved.color },
 };
 
 export const SAMPLE_ISSUES: Issue[] = [

@@ -9,7 +9,13 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { COLORS, STATUS_META, type Issue, type IssueStatus } from '../data/issues';
+import {
+  COLORS,
+  ESTADOS_ORDENADOS,
+  getEstadoInfo,
+  type Issue,
+  type IssueStatus,
+} from '../data/issues';
 
 interface ModalActualizarEstadoProps {
   reporte: Issue | null;
@@ -17,8 +23,6 @@ interface ModalActualizarEstadoProps {
   onCerrar: () => void;
   onGuardar: (id: string, nuevoEstado: IssueStatus, nota: string) => void;
 }
-
-const ESTADOS = Object.keys(STATUS_META) as IssueStatus[];
 
 export default function ModalActualizarEstado({
   reporte,
@@ -28,22 +32,34 @@ export default function ModalActualizarEstado({
 }: ModalActualizarEstadoProps) {
   const [estado, setEstado] = useState<IssueStatus>('reported');
   const [nota, setNota] = useState('');
+  const [enviando, setEnviando] = useState(false);
 
+  // Sincroniza el estado inicial solo cuando se abre el modal o cambia el ID del reporte
   useEffect(() => {
-    if (reporte && visible) {
+    if (visible && reporte) {
       setEstado(reporte.status);
+      setNota('');
+      setEnviando(false);
     }
-  }, [reporte, visible]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, reporte?.id]);
 
   function cerrar() {
+    if (enviando) return;
     setNota('');
     onCerrar();
   }
 
-  function guardar() {
-    if (!reporte || !nota.trim()) return;
-    onGuardar(reporte.id, estado, nota);
-    cerrar();
+  async function guardar() {
+    if (!reporte || !nota.trim() || enviando) return;
+    setEnviando(true);
+    try {
+      await onGuardar(reporte.id, estado, nota.trim());
+      setNota('');
+      onCerrar();
+    } finally {
+      setEnviando(false);
+    }
   }
 
   return (
@@ -52,9 +68,6 @@ export default function ModalActualizarEstado({
       transparent
       animationType="slide"
       onRequestClose={cerrar}
-      onShow={() => {
-        if (reporte) setEstado(reporte.status);
-      }}
     >
       <KeyboardAvoidingView
         style={styles.overlay}
@@ -69,21 +82,23 @@ export default function ModalActualizarEstado({
           </Text>
 
           <Text style={styles.label}>Estado del reporte</Text>
-          {ESTADOS.map((item) => {
+          {ESTADOS_ORDENADOS.map((item) => {
+            const info = getEstadoInfo(item);
             const seleccionado = estado === item;
             return (
               <Pressable
                 key={item}
+                disabled={enviando}
                 onPress={() => setEstado(item)}
                 style={[styles.statusOption, seleccionado && styles.statusSelected]}
               >
                 <View
                   style={[
                     styles.statusDot,
-                    { backgroundColor: STATUS_META[item].color },
+                    { backgroundColor: info.color },
                   ]}
                 />
-                <Text style={styles.statusText}>{STATUS_META[item].label}</Text>
+                <Text style={styles.statusText}>{info.label}</Text>
                 <View style={[styles.radio, seleccionado && styles.radioSelected]} />
               </Pressable>
             );
@@ -93,6 +108,7 @@ export default function ModalActualizarEstado({
           <TextInput
             value={nota}
             onChangeText={setNota}
+            editable={!enviando}
             placeholder="Gestión realizada o próximo paso"
             placeholderTextColor="#465267"
             multiline
@@ -100,15 +116,21 @@ export default function ModalActualizarEstado({
           />
 
           <View style={styles.modalActions}>
-            <Pressable style={styles.cancel} onPress={cerrar}>
+            <Pressable
+              style={[styles.cancel, enviando && { opacity: 0.5 }]}
+              onPress={cerrar}
+              disabled={enviando}
+            >
               <Text style={styles.cancelText}>Cancelar</Text>
             </Pressable>
             <Pressable
-              disabled={!nota.trim()}
-              style={[styles.save, !nota.trim() && { opacity: 0.5 }]}
+              disabled={!nota.trim() || enviando}
+              style={[styles.save, (!nota.trim() || enviando) && { opacity: 0.5 }]}
               onPress={guardar}
             >
-              <Text style={styles.saveText}>Guardar actualización</Text>
+              <Text style={styles.saveText}>
+                {enviando ? 'Guardando...' : 'Guardar actualización'}
+              </Text>
             </Pressable>
           </View>
         </View>

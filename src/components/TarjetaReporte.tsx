@@ -1,6 +1,6 @@
 import React from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
-import { CATEGORY_LABELS, COLORS, STATUS_META, type Issue } from '../data/issues';
+import { CATEGORY_LABELS, COLORS, getEstadoInfo, type Issue } from '../data/issues';
 import { CategoryIcon, PinIcon } from './Icons';
 import StatusBadge from './StatusBadge';
 
@@ -21,12 +21,14 @@ export default function TarjetaReporte({
   onApoyar,
   onToggleSeguir,
 }: TarjetaReporteProps) {
+  const estadoInfo = getEstadoInfo(reporte.status);
+
   return (
     <Pressable style={styles.card} onPress={onAbrirDetalle}>
       <View
         style={[
           styles.statusLine,
-          { backgroundColor: STATUS_META[reporte.status].color },
+          { backgroundColor: estadoInfo.color },
         ]}
       />
       {reporte.photoUrl && (
@@ -38,7 +40,7 @@ export default function TarjetaReporte({
             <CategoryIcon category={reporte.category} size={14} color={COLORS.sky} />
             <Text style={styles.category}>{CATEGORY_LABELS[reporte.category]}</Text>
           </View>
-          <StatusBadge status={reporte.status} size="sm" />
+          <StatusBadge status={estadoInfo.key} size="sm" />
         </View>
 
         <Text style={styles.cardTitle}>{reporte.title}</Text>
@@ -59,7 +61,7 @@ export default function TarjetaReporte({
             onPress={onApoyar}
           >
             <Text style={[styles.outlineText, apoyado && styles.blueText]}>
-              Apoyar · {reporte.upvotes}
+              {apoyado ? 'Respaldado' : 'Respaldar'} · {reporte.upvotes}
             </Text>
           </Pressable>
           <Pressable

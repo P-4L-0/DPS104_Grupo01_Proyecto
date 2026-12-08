@@ -1,7 +1,19 @@
-import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, G, Line, Rect, Text as SvgText } from 'react-native-svg';
-import { CATEGORY_LABELS, COLORS, STATUS_META, type Issue } from '../data/issues';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { WebView, type WebViewMessageEvent } from 'react-native-webview';
+import {
+  CATEGORY_LABELS,
+  COLORS,
+  ESTADOS_ORDENADOS,
+  getEstadoInfo,
+  type Issue,
+} from '../data/issues';
 import { PinIcon } from './Icons';
 import StatusBadge from './StatusBadge';
 
@@ -12,29 +24,8 @@ interface MapaInteractivoProps {
   onAbrirDetalle: (id: string) => void;
 }
 
-function proyectarCoordenada(lat: number, lng: number, todos: Issue[]) {
-  if (todos.length <= 1) {
-    return { x: 350, y: 145 };
-  }
-  const lats = todos.map((i) => i.lat);
-  const lngs = todos.map((i) => i.lng);
-  const minLat = Math.min(...lats);
-  const maxLat = Math.max(...lats);
-  const minLng = Math.min(...lngs);
-  const maxLng = Math.max(...lngs);
-  const pad = 52;
-  const w = 700;
-  const h = 300;
-  const x =
-    maxLng === minLng
-      ? w / 2
-      : pad + ((lng - minLng) / (maxLng - minLng)) * (w - pad * 2);
-  const y =
-    maxLat === minLat
-      ? h / 2
-      : pad + (1 - (lat - minLat) / (maxLat - minLat)) * (h - pad * 2);
-  return { x, y };
-}
+const DEFAULT_CENTER = { lat: 13.7942, lng: -88.8965 }; // Centro de El Salvador
+const MAPBOX_TOKEN = process.env.EXPO_PUBLIC_MAPBOX_TOKEN ?? '';
 
 export default function MapaInteractivo({
   reportes,
@@ -42,130 +33,264 @@ export default function MapaInteractivo({
   onSeleccionar,
   onAbrirDetalle,
 }: MapaInteractivoProps) {
+  const webViewRef = useRef<WebView>(null);
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const [mapReady, setMapReady] = useState(false);
+
   const seleccionado = reportes.find((r) => r.id === seleccionadoId) ?? null;
+
+  /** Envía comandos JS al WebView nativo o al iframe en Web */
+  const enviarAlMapa = (code: string) => {
+    if (Platform.OS === 'web') {
+      iframeRef.current?.contentWindow?.postMessage(
+        { __leafletExec: code },
+        '*'
+      );
+    } else {
+      webViewRef.current?.injectJavaScript(`${code}; true;`);
+    }
+  };
+
+  // Escuchar mensajes del iframe cuando se ejecuta en Expo Web
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+
+    const handleWindowMessage = (event: MessageEvent) => {
+      try {
+        const data =
+          typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
+        if (data?.type === 'READY') {
+          setMapReady(true);
+        } else if (data?.type === 'SELECT_PIN' && data.id) {
+          onSeleccionar(data.id);
+        }
+      } catch {
+        // Ignorar mensajes externos
+      }
+    };
+
+    window.addEventListener('message', handleWindowMessage);
+    return () => window.removeEventListener('message', handleWindowMessage);
+  }, [onSeleccionar]);
+
+  const pinesPayload = useMemo(
+    () =>
+      reportes.map((r) => {
+        const info = getEstadoInfo(r.status);
+        return {
+          id: r.id,
+          lat: r.lat,
+          lng: r.lng,
+          color: info.color,
+          symbol: info.symbol,
+          textColor: info.key === 'reported' ? '#ffffff' : '#0d1117',
+        };
+      }),
+    [reportes]
+  );
+
+  // Sincronizar pines y pin seleccionado con Leaflet
+  useEffect(() => {
+    if (!mapReady) return;
+    const payload = JSON.stringify({
+      pins: pinesPayload,
+      selectedId: seleccionado?.id ?? null,
+    });
+
+    enviarAlMapa(`if (window.updateMapData) window.updateMapData(${payload})`);
+  }, [mapReady, pinesPayload, seleccionado?.id]);
+
+  const handleWebViewMessage = (event: WebViewMessageEvent) => {
+    try {
+      const data = JSON.parse(event.nativeEvent.data);
+      if (data.type === 'READY') {
+        setMapReady(true);
+      } else if (data.type === 'SELECT_PIN' && data.id) {
+        onSeleccionar(data.id);
+      }
+    } catch {
+      // Ignorar
+    }
+  };
+
+  const leafletHtml = useMemo(() => {
+    // Usa Mapbox Dark si existe el token; si no, usa CartoDB Dark como respaldo
+    const tileUrl = MAPBOX_TOKEN
+      ? `https://api.mapbox.com/styles/v1/mapbox/dark-v11/tiles/512/{z}/{x}/{y}@2x?access_token=${MAPBOX_TOKEN}`
+      : 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
+
+    const tileOptions = MAPBOX_TOKEN
+      ? `{ tileSize: 512, zoomOffset: -1, maxZoom: 19 }`
+      : `{ subdomains: 'abcd', maxZoom: 19 }`;
+
+    return `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body, #map { width: 100%; height: 100%; background: ${COLORS.bg}; overflow: hidden; }
+    .leaflet-control-attribution { display: none !important; }
+    .leaflet-control-zoom a {
+      background: rgba(13, 17, 23, 0.92) !important;
+      color: #f0f6fc !important;
+      border-color: #30363d !important;
+    }
+    .pin-wrapper {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+    .pin-halo {
+      position: absolute;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      opacity: 0.28;
+      pointer-events: none;
+    }
+    .pin-circle {
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.65);
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <script>
+    function postToHost(payload) {
+      const msg = JSON.stringify(payload);
+      if (window.ReactNativeWebView) {
+        window.ReactNativeWebView.postMessage(msg);
+      } else if (window.parent) {
+        window.parent.postMessage(msg, '*');
+      }
+    }
+
+    window.addEventListener('message', function(event) {
+      if (event.data && event.data.__leafletExec) {
+        try {
+          new Function(event.data.__leafletExec)();
+        } catch (e) {}
+      }
+    });
+
+    const map = L.map('map', {
+      center: [${DEFAULT_CENTER.lat}, ${DEFAULT_CENTER.lng}],
+      zoom: 9,
+      zoomControl: true
+    });
+
+    L.tileLayer('${tileUrl}', ${tileOptions}).addTo(map);
+
+    const markersLayer = L.layerGroup().addTo(map);
+    let initialBoundsFitted = false;
+
+    window.updateMapData = function(data) {
+      markersLayer.clearLayers();
+
+      const bounds = [];
+      data.pins.forEach(pin => {
+        const isSel = pin.id === data.selectedId;
+        const size = isSel ? 26 : 20;
+        const fontSize = isSel ? 12 : 10;
+        const border = isSel ? '2.5px solid #ffffff' : '1.8px solid ${COLORS.bg}';
+        const halo = isSel
+          ? '<div class="pin-halo" style="background:' + pin.color + ';"></div>'
+          : '';
+
+        const icon = L.divIcon({
+          className: '',
+          html:
+            '<div class="pin-wrapper" style="width:40px;height:40px;">' +
+              halo +
+              '<div class="pin-circle" style="width:' + size + 'px;height:' + size + 'px;background:' + pin.color + ';color:' + pin.textColor + ';font-size:' + fontSize + 'px;border:' + border + ';">' +
+                pin.symbol +
+              '</div>' +
+            '</div>',
+          iconSize: [40, 40],
+          iconAnchor: [20, 20]
+        });
+
+        const marker = L.marker([pin.lat, pin.lng], { icon });
+        marker.on('click', () => {
+          postToHost({ type: 'SELECT_PIN', id: pin.id });
+        });
+        marker.addTo(markersLayer);
+        bounds.push([pin.lat, pin.lng]);
+      });
+
+      if (!initialBoundsFitted && bounds.length > 0) {
+        map.fitBounds(bounds, { padding: [36, 36], maxZoom: 13 });
+        initialBoundsFitted = true;
+      }
+    };
+
+    postToHost({ type: 'READY' });
+  </script>
+</body>
+</html>
+    `;
+  }, []);
 
   return (
     <View style={styles.wrapper}>
       <View style={styles.mapContainer}>
-        <Svg
-          style={StyleSheet.absoluteFill}
-          viewBox="0 0 700 300"
-          preserveAspectRatio="xMidYMid slice"
-        >
-          <Rect width="700" height="300" fill={COLORS.bg} />
+        {/* Franja bandera El Salvador */}
+        <View style={styles.flagStrip} pointerEvents="none">
+          <View style={[styles.flagBand, { backgroundColor: '#0f47af' }]} />
+          <View style={[styles.flagBand, { backgroundColor: '#f7fbff', width: 3 }]} />
+          <View style={[styles.flagBand, { backgroundColor: '#0f47af' }]} />
+        </View>
 
-          {/* Cuadrícula urbana */}
-          {Array.from({ length: 10 }).map((_, i) => (
-            <Line
-              key={`h${i}`}
-              x1="0"
-              y1={i * 30}
-              x2="700"
-              y2={i * 30}
-              stroke="#1a2030"
-              strokeWidth="1"
-            />
-          ))}
-          {Array.from({ length: 24 }).map((_, i) => (
-            <Line
-              key={`v${i}`}
-              x1={i * 30}
-              y1="0"
-              x2={i * 30}
-              y2="300"
-              stroke="#1a2030"
-              strokeWidth="1"
-            />
-          ))}
-
-          {/* Calles y vías principales */}
-          <Line x1="0" y1="108" x2="700" y2="108" stroke="#1e2a38" strokeWidth="5" />
-          <Line x1="0" y1="198" x2="700" y2="198" stroke="#1e2a38" strokeWidth="4" />
-          <Line x1="180" y1="0" x2="180" y2="300" stroke="#1e2a38" strokeWidth="4" />
-          <Line x1="365" y1="0" x2="365" y2="300" stroke="#1e2a38" strokeWidth="4" />
-          <Line x1="535" y1="0" x2="535" y2="300" stroke="#1e2a38" strokeWidth="4" />
-
-          {/* Etiquetas de calles y referencias */}
-          <SvgText x="26" y="102" fontSize="9" fill="#46576e" fontWeight="700">
-            ALAMEDA ROOSEVELT
-          </SvgText>
-          <SvgText x="390" y="192" fontSize="9" fill="#46576e" fontWeight="700">
-            CARRETERA PANAMERICANA
-          </SvgText>
-          <SvgText x="188" y="34" fontSize="9" fill="#46576e" fontWeight="700">
-            AV. INDEPENDENCIA
-          </SvgText>
-          <SvgText x="374" y="34" fontSize="9" fill="#46576e" fontWeight="700">
-            AV. ESPAÑA
-          </SvgText>
-
-          {/* Referencias de municipios / ciudades */}
-          <SvgText x="72" y="242" fontSize="10" fill="#52657e" fontWeight="700">
-            SANTA ANA
-          </SvgText>
-          <SvgText x="292" y="242" fontSize="10" fill="#52657e" fontWeight="700">
-            SAN SALVADOR
-          </SvgText>
-          <SvgText x="556" y="138" fontSize="10" fill="#52657e" fontWeight="700">
-            SAN MIGUEL
-          </SvgText>
-
-          {/* Franja bandera El Salvador */}
-          <Rect x="0" y="0" width="4" height="300" fill="#0f47af" />
-          <Rect x="4" y="0" width="3" height="300" fill="#f7fbff" />
-          <Rect x="7" y="0" width="4" height="300" fill="#0f47af" />
-
-          {/* Pines por estado */}
-          {reportes.map((reporte) => {
-            const { x, y } = proyectarCoordenada(reporte.lat, reporte.lng, reportes);
-            const sel = reporte.id === seleccionadoId;
-            const pinColor = STATUS_META[reporte.status].color;
-            const iconTextColor = reporte.status === 'reported' ? '#ffffff' : '#0d1117';
-            const symbol =
-              reporte.status === 'reported'
-                ? '!'
-                : reporte.status === 'inprogress'
-                ? '↺'
-                : '✓';
-
-            return (
-              <G key={reporte.id} onPress={() => onSeleccionar(reporte.id)}>
-                {sel && (
-                  <Circle cx={x} cy={y} r="21" fill={pinColor} opacity="0.22" />
-                )}
-                <Circle
-                  cx={x}
-                  cy={y}
-                  r={sel ? 13 : 10}
-                  fill={pinColor}
-                  stroke={sel ? '#ffffff' : COLORS.bg}
-                  strokeWidth={sel ? 2.5 : 1.8}
-                />
-                <SvgText
-                  x={x}
-                  y={y + 3.5}
-                  fontSize={sel ? '11' : '9'}
-                  textAnchor="middle"
-                  fill={iconTextColor}
-                  fontWeight="bold"
-                >
-                  {symbol}
-                </SvgText>
-              </G>
-            );
-          })}
-        </Svg>
+        {Platform.OS === 'web' ? (
+          <iframe
+            ref={iframeRef}
+            srcDoc={leafletHtml}
+            title="Mapa de reportes"
+            style={{
+              width: '100%',
+              height: '100%',
+              border: 'none',
+              backgroundColor: COLORS.bg,
+            }}
+          />
+        ) : (
+          <WebView
+            ref={webViewRef}
+            source={{ html: leafletHtml }}
+            style={styles.webview}
+            onMessage={handleWebViewMessage}
+            javaScriptEnabled
+            domStorageEnabled
+            scrollEnabled={false}
+            overScrollMode="never"
+          />
+        )}
 
         {/* Leyenda */}
         <View style={styles.legend}>
-          {(['reported', 'inprogress', 'resolved'] as const).map((st) => (
-            <View key={st} style={styles.legendItem}>
-              <View
-                style={[styles.legendDot, { backgroundColor: STATUS_META[st].color }]}
-              />
-              <Text style={styles.legendText}>{STATUS_META[st].label}</Text>
-            </View>
-          ))}
+          {ESTADOS_ORDENADOS.map((st) => {
+            const info = getEstadoInfo(st);
+            return (
+              <View key={st} style={styles.legendItem}>
+                <View
+                  style={[styles.legendDot, { backgroundColor: info.color }]}
+                />
+                <Text style={styles.legendText}>{info.label}</Text>
+              </View>
+            );
+          })}
         </View>
       </View>
 
@@ -199,7 +324,7 @@ export default function MapaInteractivo({
           <Text style={styles.hintText}>
             {reportes.length === 0
               ? 'No hay reportes que coincidan con los filtros actuales.'
-              : 'Tocá un pin del mapa para ver su resumen y abrir el detalle.'}
+              : 'Desplazá el mapa y tocá un pin para ver su resumen y abrir el detalle.'}
           </Text>
         </View>
       )}
@@ -215,17 +340,33 @@ const styles = StyleSheet.create({
   mapContainer: {
     position: 'relative',
     width: '100%',
-    height: 290,
+    height: 300,
     borderRadius: 16,
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: COLORS.border,
     backgroundColor: COLORS.bg,
   },
+  webview: {
+    flex: 1,
+    backgroundColor: COLORS.bg,
+  },
+  flagStrip: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    bottom: 0,
+    flexDirection: 'row',
+    zIndex: 10,
+  },
+  flagBand: {
+    width: 4,
+    height: '100%',
+  },
   legend: {
     position: 'absolute',
     bottom: 10,
-    left: 10,
+    left: 14,
     right: 10,
     flexDirection: 'row',
     alignItems: 'center',

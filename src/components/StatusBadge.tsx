@@ -1,39 +1,15 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import type { IssueStatus } from '../data/issues';
-import { COLORS, STATUS_LABELS } from '../data/issues';
+import { getEstadoInfo, type IssueStatus } from '../data/issues';
+import { StatusIcon } from './Icons';
 
 interface Props {
   status: IssueStatus;
   size?: 'sm' | 'md';
 }
 
-const STATUS_COLORS: Record<
-  IssueStatus,
-  { bg: string; border: string; text: string; dot: string }
-> = {
-  reported: {
-    bg: `${COLORS.red}18`,
-    border: `${COLORS.red}55`,
-    text: COLORS.red,
-    dot: COLORS.red,
-  },
-  inprogress: {
-    bg: `${COLORS.amber}18`,
-    border: `${COLORS.amber}55`,
-    text: COLORS.amber,
-    dot: COLORS.amber,
-  },
-  resolved: {
-    bg: `${COLORS.green}18`,
-    border: `${COLORS.green}55`,
-    text: COLORS.green,
-    dot: COLORS.green,
-  },
-};
-
 export default function StatusBadge({ status, size = 'md' }: Props) {
-  const palette = STATUS_COLORS[status];
+  const info = getEstadoInfo(status);
   const isSmall = size === 'sm';
 
   return (
@@ -41,24 +17,22 @@ export default function StatusBadge({ status, size = 'md' }: Props) {
       style={[
         styles.badge,
         isSmall ? styles.badgeSm : styles.badgeMd,
-        { backgroundColor: palette.bg, borderColor: palette.border },
+        { backgroundColor: info.bgColor, borderColor: info.borderColor },
       ]}
     >
-      <View
-        style={[
-          styles.dot,
-          isSmall ? styles.dotSm : styles.dotMd,
-          { backgroundColor: palette.dot },
-        ]}
+      <StatusIcon
+        status={info.key}
+        size={isSmall ? 11 : 13}
+        color={info.color}
       />
       <Text
         style={[
           styles.label,
           isSmall ? styles.labelSm : styles.labelMd,
-          { color: palette.text },
+          { color: info.color },
         ]}
       >
-        {STATUS_LABELS[status]}
+        {info.label}
       </Text>
     </View>
   );
@@ -80,17 +54,6 @@ const styles = StyleSheet.create({
   badgeMd: {
     paddingHorizontal: 10,
     paddingVertical: 5,
-  },
-  dot: {
-    borderRadius: 999,
-  },
-  dotSm: {
-    width: 5,
-    height: 5,
-  },
-  dotMd: {
-    width: 7,
-    height: 7,
   },
   label: {
     fontWeight: '800',
