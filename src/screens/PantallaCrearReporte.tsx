@@ -1,6 +1,9 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
+import { useNavigation } from "@react-navigation/native";
 import * as ImagePicker from "expo-image-picker";
 import * as Location from "expo-location";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Alert,
   Image,
@@ -15,14 +18,14 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
-import { useNavigation } from "@react-navigation/native";
 import HeaderApp from "../components/HeaderApp";
 import { useReportes } from "../context/ReportesContext";
 import { CATEGORY_LABELS, COLORS, type IssueCategory } from "../data/issues";
+import { obtenerDireccionDesdeCoordenadas } from "../lib/geoapify";
 import type { TabsParamList } from "../navigation/types";
 
 const CATEGORIES = Object.keys(CATEGORY_LABELS) as IssueCategory[];
+const DRAFT_KEY = "@reportes_comunitarios:borrador_reporte";
 
 export default function PantallaCrearReporte() {
   const navigation =
@@ -48,6 +51,95 @@ export default function PantallaCrearReporte() {
   const [camaraDenegada, setCamaraDenegada] = useState(false);
   const [alertaCamara, setAlertaCamara] = useState<string | null>(null);
 
+  // 1. Recupera borrador y foto pendiente si Android mató la actividad al abrir la cámara
+  useEffect(() => {
+    let activo = true;
+
+    async function restaurarSiAndroidReinicio() {
+      try {
+        const borradorRaw = await AsyncStorage.getItem(DRAFT_KEY);
+        if (borradorRaw && activo) {
+          const b = JSON.parse(borradorRaw);
+          if (b.titulo) setTitulo(b.titulo);
+          if (b.descripcion) setDescripcion(b.descripcion);
+          if (b.categoria) setCategoria(b.categoria);
+          if (b.aliasAutor) setAliasAutor(b.aliasAutor);
+          if (b.direccion) setDireccion(b.direccion);
+          if (b.colonia) setColonia(b.colonia);
+          if (b.ciudad) setCiudad(b.ciudad);
+          if (b.coords) setCoords(b.coords);
+          if (b.foto && !String(b.foto).startsWith("data:")) setFoto(b.foto);
+        }
+
+        if (Platform.OS === "android") {
+          const pendiente = await ImagePicker.getPendingResultAsync();
+          if (
+            activo &&
+            pendiente &&
+            "canceled" in pendiente &&
+            !pendiente.canceled &&
+            pendiente.assets &&
+            pendiente.assets.length > 0
+          ) {
+            setFoto(pendiente.assets[0].uri);
+          }
+        }
+      } catch {
+        // Ignorar si no hay borrador previo
+      }
+    }
+
+    restaurarSiAndroidReinicio();
+    return () => {
+      activo = false;
+    };
+  }, []);
+
+  // 2. Guarda borrador mientras escribe (evita guardar data: URIs pesados en AsyncStorage)
+  useEffect(() => {
+    const fotoParaBorrador =
+      foto && !foto.startsWith("data:") ? foto : undefined;
+    const hayContenido =
+      titulo ||
+      descripcion ||
+      direccion ||
+      colonia ||
+      ciudad ||
+      coords ||
+      fotoParaBorrador;
+
+    if (!hayContenido) return;
+
+    const timer = setTimeout(() => {
+      AsyncStorage.setItem(
+        DRAFT_KEY,
+        JSON.stringify({
+          titulo,
+          descripcion,
+          categoria,
+          aliasAutor,
+          direccion,
+          colonia,
+          ciudad,
+          coords,
+          foto: fotoParaBorrador,
+        }),
+      ).catch(() => {});
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [
+    titulo,
+    descripcion,
+    categoria,
+    aliasAutor,
+    direccion,
+    colonia,
+    ciudad,
+    coords,
+    foto,
+  ]);
+
   async function solicitarUbicacion() {
     try {
       const permiso = await Location.requestForegroundPermissionsAsync();
@@ -61,15 +153,39 @@ export default function PantallaCrearReporte() {
         return;
       }
 
+      setAlertaUbicacion({
+        tipo: "ok",
+        texto: "Obteniendo coordenadas y buscando dirección...",
+      });
+
       const ubicacion = await Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.High,
+        accuracy: Location.Accuracy.Balanced,
       });
       setCoords(ubicacion.coords);
       setGpsDenegado(false);
-      setAlertaUbicacion({
-        tipo: "ok",
-        texto: "Ubicación GPS obtenida correctamente.",
-      });
+
+      // Geocodificación inversa con Geoapify
+      const geo = await obtenerDireccionDesdeCoordenadas(
+        ubicacion.coords.latitude,
+        ubicacion.coords.longitude,
+      );
+
+      if (geo && geo.direccion) {
+        setDireccion(geo.direccion);
+        if (geo.colonia) setColonia(geo.colonia);
+        if (geo.ciudad) setCiudad(geo.ciudad);
+
+        setAlertaUbicacion({
+          tipo: "ok",
+          texto: `Ubicación detectada: ${geo.direccion}${geo.ciudad ? `, ${geo.ciudad}` : ""}.`,
+        });
+      } else {
+        setAlertaUbicacion({
+          tipo: "ok",
+          texto:
+            "GPS obtenido. No se encontró nombre exacto de calle; podés escribir una referencia arriba si querés.",
+        });
+      }
     } catch {
       setGpsDenegado(true);
       setAlertaUbicacion({
@@ -91,12 +207,32 @@ export default function PantallaCrearReporte() {
         return;
       }
 
+      const fotoParaBorrador =
+        foto && !foto.startsWith("data:") ? foto : undefined;
+
+      await AsyncStorage.setItem(
+        DRAFT_KEY,
+        JSON.stringify({
+          titulo,
+          descripcion,
+          categoria,
+          aliasAutor,
+          direccion,
+          colonia,
+          ciudad,
+          coords,
+          foto: fotoParaBorrador,
+        }),
+      ).catch(() => {});
+
       setCamaraDenegada(false);
       setAlertaCamara(null);
+
       const resultado = await ImagePicker.launchCameraAsync({
         mediaTypes: ["images"],
-        quality: 0.4,
+        quality: 0.3,
         allowsEditing: false,
+        exif: false,
       });
 
       if (!resultado.canceled && resultado.assets.length > 0) {
@@ -130,6 +266,7 @@ export default function PantallaCrearReporte() {
     setCamaraDenegada(false);
     setAlertaCamara(null);
     setAliasAutor(aliasUsuario);
+    AsyncStorage.removeItem(DRAFT_KEY).catch(() => {});
   }
 
   function cancelar() {

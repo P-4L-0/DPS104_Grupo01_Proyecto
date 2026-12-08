@@ -1,3 +1,9 @@
+import {
+  useNavigation,
+  useRoute,
+  type RouteProp,
+} from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React, { useEffect, useState } from "react";
 import {
   Image,
@@ -8,12 +14,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import {
-  useNavigation,
-  useRoute,
-  type RouteProp,
-} from "@react-navigation/native";
-import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import EstadoVacio from "../components/EstadoVacio";
 import { CategoryIcon, PinIcon, StatusIcon } from "../components/Icons";
 import ModalActualizarEstado from "../components/ModalActualizarEstado";
 import StatusBadge from "../components/StatusBadge";
@@ -61,15 +62,17 @@ export default function DetalleReporte() {
 
   const reporte = listaReportes.find((item) => item.id === reporteId);
 
-  if (!reporte) {
+  if (!reporte || reporte.archived) {
     return (
       <SafeAreaView style={styles.safe} edges={["top"]}>
-        <View style={styles.notFound}>
-          <Text style={styles.notFoundTitle}>Reporte no encontrado</Text>
-          <Pressable onPress={() => navigation.goBack()} style={styles.backBtn}>
-            <Text style={styles.back}>← Volver a los reportes</Text>
-          </Pressable>
-        </View>
+        <EstadoVacio
+          icono="document-text-outline"
+          etiqueta="404 • REPORTE NO DISPONIBLE"
+          titulo="Este reporte no existe o fue archivado"
+          descripcion="Es posible que el enlace sea incorrecto o que la administración haya archivado este caso tras resolverlo."
+          textoBoton="Volver a los reportes"
+          onPressBoton={() => navigation.goBack()}
+        />
       </SafeAreaView>
     );
   }
@@ -284,18 +287,6 @@ const styles = StyleSheet.create({
   screen: {
     padding: 16,
     paddingBottom: 50,
-  },
-  notFound: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 24,
-  },
-  notFoundTitle: {
-    color: COLORS.text,
-    fontSize: 16,
-    fontWeight: "800",
-    marginBottom: 12,
   },
   backBtn: {
     alignSelf: "flex-start",

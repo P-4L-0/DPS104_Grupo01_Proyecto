@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as FileSystem from "expo-file-system/legacy";
 import React, {
   createContext,
   useCallback,
@@ -8,7 +9,7 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { Alert } from "react-native";
+import { Alert, AppState, Platform } from "react-native";
 import {
   SAMPLE_ISSUES,
   type Issue,
@@ -45,7 +46,7 @@ interface ReportesContextValue {
   cargando: boolean;
   guardando: boolean;
   errorRed: string | null;
-  recargarReportes: () => Promise<void>;
+  recargarReportes: (silencioso?: boolean) => Promise<void>;
   recargarHistorialReporte: (reporteId: string) => Promise<void>;
   filtroCategoria: FiltroCategoria;
   setFiltroCategoria: (categoria: FiltroCategoria) => void;
@@ -74,8 +75,8 @@ const ReportesContext = createContext<ReportesContextValue | undefined>(
 
 const STORAGE_SEGUIDOS = "@reportes_comunitarios:seguidos";
 const STORAGE_ALIAS = "@reportes_comunitarios:alias";
+const BUCKET_FOTOS = "fotos-reportes";
 
-// Diccionarios de mapeo UI <-> SQL
 const CATEGORIA_A_ID: Record<IssueCategory, number> = {
   pothole: 1,
   streetlight: 2,
@@ -151,7 +152,6 @@ export function ReportesProvider({ children }: { children: React.ReactNode }) {
     AsyncStorage.setItem(STORAGE_ALIAS, alias).catch(() => {});
   }, []);
 
-  // Garantiza sesión anónima real en Supabase y devuelve user.id
   const asegurarSesion = useCallback(async (): Promise<string | null> => {
     if (sesionPendienteRef.current) {
       return sesionPendienteRef.current;
@@ -183,100 +183,114 @@ export function ReportesProvider({ children }: { children: React.ReactNode }) {
     return promesa;
   }, []);
 
-  // Carga reportes, historial real y apoyos del usuario autenticado anónimamente
-  const recargarReportes = useCallback(async () => {
-    setCargando(true);
-    setErrorRed(null);
+  const recargarReportes = useCallback(
+    async (silencioso = false) => {
+      if (!silencioso) {
+        setCargando(true);
+      }
+      setErrorRed(null);
 
-    try {
-      const uid = await asegurarSesion();
+      try {
+        const uid = await asegurarSesion();
 
-      const { data: rows, error } = await supabase
-        .from("reportes")
-        .select(
-          `
-          id,
-          titulo,
-          descripcion,
-          categoria_id,
-          estado,
-          latitud,
-          longitud,
-          direccion,
-          colonia,
-          ciudad,
-          foto_url,
-          alias_autor,
-          total_apoyos,
-          archivado,
-          creado_en,
-          actualizado_en,
-          historial_estados (
+        const { data: rows, error } = await supabase
+          .from("reportes")
+          .select(
+            `
             id,
+            titulo,
+            descripcion,
+            categoria_id,
             estado,
-            nota,
-            creado_en
+            latitud,
+            longitud,
+            direccion,
+            colonia,
+            ciudad,
+            foto_url,
+            alias_autor,
+            total_apoyos,
+            archivado,
+            creado_en,
+            actualizado_en,
+            historial_estados (
+              id,
+              estado,
+              nota,
+              creado_en
+            )
+          `,
           )
-        `,
-        )
-        .eq("archivado", false)
-        .order("creado_en", { ascending: false });
+          .eq("archivado", false)
+          .order("creado_en", { ascending: false });
 
-      if (error) throw error;
+        if (error) throw error;
 
-      const mapeados: Issue[] = (rows ?? []).map((row: any) => {
-        const historialOrdenado = mapearHistorial(row.historial_estados ?? []);
+        const mapeados: Issue[] = (rows ?? []).map((row: any) => {
+          const historialOrdenado = mapearHistorial(row.historial_estados ?? []);
 
-        return {
-          id: row.id,
-          title: row.titulo,
-          description: row.descripcion ?? "",
-          category: ID_A_CATEGORIA[row.categoria_id] ?? "other",
-          status: SQL_A_ESTADO[row.estado] ?? "reported",
-          address: row.direccion,
-          neighborhood: row.colonia || "Zona urbana",
-          city: row.ciudad || "San Salvador",
-          lat: row.latitud ?? 13.698,
-          lng: row.longitud ?? -89.218,
-          reportedBy: row.alias_autor?.trim() || "Vecino anónimo",
-          reportedAt: row.creado_en,
-          updatedAt: row.actualizado_en ?? row.creado_en,
-          upvotes: row.total_apoyos ?? 0,
-          photoUrl: row.foto_url ?? undefined,
-          archived: row.archivado ?? false,
-          statusHistory:
-            historialOrdenado.length > 0
-              ? historialOrdenado
-              : [
-                  {
-                    status: SQL_A_ESTADO[row.estado] ?? "reported",
-                    date: row.creado_en,
-                    note: "Reporte ciudadano recibido.",
-                  },
-                ],
-        };
-      });
+          return {
+            id: row.id,
+            title: row.titulo,
+            description: row.descripcion ?? "",
+            category: ID_A_CATEGORIA[row.categoria_id] ?? "other",
+            status: SQL_A_ESTADO[row.estado] ?? "reported",
+            address: row.direccion,
+            neighborhood: row.colonia || "Zona urbana",
+            city: row.ciudad || "San Salvador",
+            lat: row.latitud ?? 13.698,
+            lng: row.longitud ?? -89.218,
+            reportedBy: row.alias_autor?.trim() || "Vecino anónimo",
+            reportedAt: row.creado_en,
+            updatedAt: row.actualizado_en ?? row.creado_en,
+            upvotes: row.total_apoyos ?? 0,
+            photoUrl: row.foto_url ?? undefined,
+            archived: row.archivado ?? false,
+            statusHistory:
+              historialOrdenado.length > 0
+                ? historialOrdenado
+                : [
+                    {
+                      status: SQL_A_ESTADO[row.estado] ?? "reported",
+                      date: row.creado_en,
+                      note: "Reporte ciudadano recibido.",
+                    },
+                  ],
+          };
+        });
 
-      setListaReportes(mapeados);
+        const unicos = Array.from(
+          new Map(mapeados.map((item) => [item.id, item])).values(),
+        );
+        setListaReportes(unicos);
 
-      if (uid) {
-        const { data: apoyosData } = await supabase
-          .from("apoyos")
-          .select("reporte_id")
-          .eq("usuario_id", uid);
+        if (uid) {
+          const { data: apoyosData } = await supabase
+            .from("apoyos")
+            .select("reporte_id")
+            .eq("usuario_id", uid);
 
-        if (apoyosData) {
-          setReportesApoyados(apoyosData.map((a: any) => a.reporte_id));
+          if (apoyosData) {
+            setReportesApoyados(apoyosData.map((a: any) => a.reporte_id));
+          }
+        }
+      } catch {
+        if (!silencioso) {
+          setErrorRed(
+            "No se pudieron cargar los reportes desde la nube. Verifica tu conexión a internet e intenta de nuevo.",
+          );
+          setListaReportes((actual) =>
+            actual.length === 0 ? SAMPLE_ISSUES : actual,
+          );
+        }
+      } finally {
+        if (!silencioso) {
+          setCargando(false);
         }
       }
-    } catch (err: any) {
-      console.error("Error Supabase:", err);
-      setErrorRed(`Detalle: ${err?.message || JSON.stringify(err)}`);
-      setListaReportes((actual) => (actual.length === 0 ? SAMPLE_ISSUES : actual));
-    } finally {
-      setCargando(false);
-    }
-  }, [asegurarSesion]);
+    },
+    [asegurarSesion],
+  );
 
   const recargarHistorialReporte = useCallback(async (reporteId: string) => {
     try {
@@ -333,13 +347,24 @@ export function ReportesProvider({ children }: { children: React.ReactNode }) {
 
     inicializarLocales();
     asegurarSesion().then(() => {
-      recargarReportes();
+      recargarReportes(false);
     });
 
     return () => {
       subscription.unsubscribe();
     };
   }, [asegurarSesion, recargarReportes]);
+
+  // Recarga silenciosa cada 5 segundos cuando la app está activa
+  useEffect(() => {
+    const intervalo = setInterval(() => {
+      if (AppState.currentState === "active" && !guardando) {
+        recargarReportes(true);
+      }
+    }, 5000);
+
+    return () => clearInterval(intervalo);
+  }, [guardando, recargarReportes]);
 
   const haApoyado = useCallback(
     (id: string) => reportesApoyados.includes(id),
@@ -356,21 +381,53 @@ export function ReportesProvider({ children }: { children: React.ReactNode }) {
     usuarioId: string,
   ): Promise<string | null> => {
     try {
-      const response = await fetch(uri);
-      const arrayBuffer = await response.arrayBuffer();
       const ruta = `${usuarioId}/${Date.now()}.jpg`;
 
-      const { error: uploadError } = await supabase.storage
-        .from("fotos-reportes")
-        .upload(ruta, arrayBuffer, {
-          contentType: "image/jpeg",
-          upsert: false,
+      if (Platform.OS === "web") {
+        const res = await fetch(uri);
+        const blob = await res.blob();
+
+        if (!blob || blob.size < 100) {
+          return null;
+        }
+
+        const { error } = await supabase.storage
+          .from(BUCKET_FOTOS)
+          .upload(ruta, blob, {
+            contentType: "image/jpeg",
+            upsert: false,
+          });
+
+        if (error) throw error;
+      } else {
+        const { data: sessionData } = await supabase.auth.getSession();
+        const token = sessionData.session?.access_token;
+        const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
+        const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+
+        if (!token || !supabaseUrl || !supabaseAnonKey) {
+          return null;
+        }
+
+        const uploadUrl = `${supabaseUrl}/storage/v1/object/${BUCKET_FOTOS}/${ruta}`;
+
+        const resultado = await FileSystem.uploadAsync(uploadUrl, uri, {
+          httpMethod: "POST",
+          uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
+          headers: {
+            Authorization: `Bearer ${token}`,
+            apikey: supabaseAnonKey,
+            "Content-Type": "image/jpeg",
+          },
         });
 
-      if (uploadError) throw uploadError;
+        if (resultado.status < 200 || resultado.status >= 300) {
+          throw new Error(`Error Storage (${resultado.status})`);
+        }
+      }
 
       const { data } = supabase.storage
-        .from("fotos-reportes")
+        .from(BUCKET_FOTOS)
         .getPublicUrl(ruta);
 
       return data.publicUrl;
@@ -387,7 +444,7 @@ export function ReportesProvider({ children }: { children: React.ReactNode }) {
         if (!uid) {
           Alert.alert(
             "Error de conexión",
-            "No se pudo iniciar sesión anónima en Supabase. Revisá tu internet.",
+            "No se pudo conectar con el servidor. Verifica tu internet e intenta de nuevo.",
           );
           return null;
         }
@@ -400,6 +457,12 @@ export function ReportesProvider({ children }: { children: React.ReactNode }) {
         let fotoPublicaUrl: string | null = null;
         if (nuevo.photoUrl) {
           fotoPublicaUrl = await subirFotoStorage(nuevo.photoUrl, uid);
+          if (!fotoPublicaUrl) {
+            Alert.alert(
+              "Reporte sin fotografía",
+              "No se pudo subir la imagen por conexión lenta, pero tu reporte se guardará sin foto.",
+            );
+          }
         }
 
         const ahora = new Date().toISOString();
@@ -462,12 +525,15 @@ export function ReportesProvider({ children }: { children: React.ReactNode }) {
           ],
         };
 
-        setListaReportes((actual) => [nuevoIssue, ...actual]);
+        setListaReportes((actual) => [
+          nuevoIssue,
+          ...actual.filter((item) => item.id !== nuevoIssue.id),
+        ]);
         return nuevoIssue;
-      } catch (err: any) {
+      } catch {
         Alert.alert(
           "No se pudo enviar el reporte",
-          err?.message || "Ocurrió un problema de red al guardar en Supabase.",
+          "Ocurrió un problema de conexión al guardar en la nube. Intenta de nuevo.",
         );
         return null;
       } finally {
@@ -481,7 +547,6 @@ export function ReportesProvider({ children }: { children: React.ReactNode }) {
     async (id: string) => {
       const yaApoyado = reportesApoyados.includes(id);
 
-      // Actualización optimista inmediata en la UI
       setReportesApoyados((prev) =>
         yaApoyado ? prev.filter((item) => item !== id) : [...prev, id],
       );
@@ -495,7 +560,7 @@ export function ReportesProvider({ children }: { children: React.ReactNode }) {
 
       try {
         const uid = await asegurarSesion();
-        if (!uid) throw new Error("Sin sesión anónima activa");
+        if (!uid) throw new Error("Sin sesión");
 
         if (yaApoyado) {
           const { error } = await supabase
@@ -508,10 +573,16 @@ export function ReportesProvider({ children }: { children: React.ReactNode }) {
           const { error } = await supabase
             .from("apoyos")
             .insert({ reporte_id: id, usuario_id: uid });
-          if (error && error.code !== "23505") throw error;
+          if (error && error.code === "23505") {
+            Alert.alert(
+              "Ya respaldado",
+              "Ya habías respaldado este reporte anteriormente.",
+            );
+            return;
+          }
+          if (error) throw error;
         }
       } catch {
-        // Revertir si falló la red
         setReportesApoyados((prev) =>
           yaApoyado ? [...prev, id] : prev.filter((item) => item !== id),
         );
@@ -524,7 +595,7 @@ export function ReportesProvider({ children }: { children: React.ReactNode }) {
         );
         Alert.alert(
           "Sin conexión",
-          "No se pudo registrar tu respaldo. Intentá de nuevo.",
+          "No se pudo registrar tu respaldo. Intenta de nuevo.",
         );
       }
     },
@@ -551,34 +622,17 @@ export function ReportesProvider({ children }: { children: React.ReactNode }) {
 
       try {
         const uid = await asegurarSesion();
+        if (!uid) throw new Error("Sin sesión");
 
-        const { error: updateError } = await supabase
-          .from("reportes")
-          .update({
-            estado: ESTADO_A_SQL[nuevoEstado],
-            actualizado_en: ahora,
-          })
-          .eq("id", id);
+        const { error } = await supabase.rpc("cambiar_estado", {
+          p_reporte_id: id,
+          p_estado: ESTADO_A_SQL[nuevoEstado],
+          p_nota: notaLimpia,
+        });
 
-        if (updateError) throw updateError;
+        if (error) throw error;
 
-        let historialInsertado: any = null;
-        if (uid) {
-          const { data: histData, error: histError } = await supabase
-            .from("historial_estados")
-            .insert({
-              reporte_id: id,
-              estado: ESTADO_A_SQL[nuevoEstado],
-              nota: notaLimpia,
-              cambiado_por: uid,
-            })
-            .select("id, estado, nota, creado_en")
-            .single();
-
-          if (histError) throw histError;
-          historialInsertado = histData;
-        }
-
+        await recargarHistorialReporte(id);
         setListaReportes((actual) =>
           actual.map((item) =>
             item.id === id
@@ -586,15 +640,6 @@ export function ReportesProvider({ children }: { children: React.ReactNode }) {
                   ...item,
                   status: nuevoEstado,
                   updatedAt: ahora,
-                  statusHistory: [
-                    ...item.statusHistory,
-                    {
-                      id: historialInsertado?.id,
-                      status: nuevoEstado,
-                      date: historialInsertado?.creado_en ?? ahora,
-                      note: historialInsertado?.nota ?? notaLimpia,
-                    },
-                  ],
                 }
               : item,
           ),
@@ -602,36 +647,41 @@ export function ReportesProvider({ children }: { children: React.ReactNode }) {
       } catch {
         Alert.alert(
           "Error al actualizar",
-          "No se pudo guardar el cambio de estado en la nube.",
+          "No se pudo guardar el cambio de estado. Verifica tu conexión.",
         );
+      }
+    },
+    [asegurarSesion, recargarHistorialReporte],
+  );
+
+  const archivarReporte = useCallback(
+    async (id: string): Promise<boolean> => {
+      try {
+        const uid = await asegurarSesion();
+        if (!uid) throw new Error("Sin sesión");
+
+        const { error } = await supabase.rpc("archivar_reporte", {
+          p_reporte_id: id,
+        });
+
+        if (error) throw error;
+
+        setListaReportes((actual) =>
+          actual.map((item) =>
+            item.id === id ? { ...item, archived: true } : item,
+          ),
+        );
+        return true;
+      } catch {
+        Alert.alert(
+          "Error al archivar",
+          "Solo se pueden archivar reportes resueltos o hubo un problema de conexión.",
+        );
+        return false;
       }
     },
     [asegurarSesion],
   );
-
-  const archivarReporte = useCallback(async (id: string): Promise<boolean> => {
-    try {
-      const { error } = await supabase
-        .from("reportes")
-        .update({ archivado: true })
-        .eq("id", id);
-
-      if (error) throw error;
-
-      setListaReportes((actual) =>
-        actual.map((item) =>
-          item.id === id ? { ...item, archived: true } : item,
-        ),
-      );
-      return true;
-    } catch {
-      Alert.alert(
-        "Error al archivar",
-        "No se pudo archivar el reporte. Verificá tu conexión.",
-      );
-      return false;
-    }
-  }, []);
 
   const value = useMemo<ReportesContextValue>(
     () => ({
